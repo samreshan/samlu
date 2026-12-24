@@ -528,6 +528,7 @@ fn bundle_id(app: &Path) -> Option<String> {
 }
 
 /// Reads `ps -axo pid=,ppid=,tty=,lstart=,command=` run with `LC_ALL=C`.
+#[cfg(any(target_os = "macos", test))]
 fn parse_processes(listing: &str) -> Processes {
     use chrono::{Local, NaiveDateTime, TimeZone};
     fn next<'a>(rest: &mut &'a str) -> Option<&'a str> {
@@ -864,6 +865,8 @@ mod tests {
             SessionState::Idle,
             "a changed file is read again"
         );
+        // Windows keeps an open file from being deleted.
+        drop(db);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
