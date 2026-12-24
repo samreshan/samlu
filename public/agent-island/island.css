@@ -1,31 +1,20 @@
-/* The island follows Samlu's appearance. Dark is the default; the light
- * palette is written twice on purpose, once for the explicit "Light"
- * preference and once for "System" on a light Mac. Plain CSS cannot alias a
- * declaration block across a media query, so the two lists below MUST be
- * edited together. */
+/* The island hangs from the camera housing, so it is pure black in every
+ * appearance: any other colour would show where the hardware ends. Only what
+ * is written on it carries colour. */
 :root {
-  color-scheme: light dark;
-  --island: rgba(16, 16, 14, 0.97);
+  color-scheme: dark;
+  --island: #000;
   --island-raised: rgba(255, 255, 255, 0.075);
   --island-raised-hover: rgba(255, 255, 255, 0.11);
-  --island-line: rgba(255, 248, 219, 0.1);
-  --island-ink: #fbf7e9;
+  --island-line: rgba(255, 248, 219, 0.13);
+  --island-ink: #f6f3e8;
   --island-secondary: #b9b39f;
-  --island-muted: #777363;
+  --island-muted: #8f8871;
   --island-brand: #f1d326;
   --island-brand-hover: #f7db37;
   --island-on-brand: #2b2505;
   --island-glyph: #f1d326;
-  --island-glyph-bg: rgba(241, 211, 38, 0.11);
-  --island-glyph-line: rgba(241, 211, 38, 0.15);
   --island-warn: #f0b66e;
-  --island-warn-bg: rgba(240, 182, 110, 0.12);
-  --island-warn-line: rgba(240, 182, 110, 0.2);
-  /* Buddy's mark has no tile of its own, so its glow is a little stronger:
-   * it is what lets the olive half of the mark read on near-black. */
-  --island-glow: rgba(241, 211, 38, 0.09);
-  --island-glow-buddy: rgba(241, 211, 38, 0.16);
-  --island-glow-warn: rgba(240, 182, 110, 0.14);
   --island-track: rgba(255, 255, 255, 0.05);
   --island-track-fill: rgba(241, 211, 38, 0.5);
   --island-grabber: rgba(255, 255, 255, 0.18);
@@ -46,74 +35,6 @@
 @supports (transition-timing-function: linear(0, 1)) {
   :root {
     --ease-pop: linear(0, 0.0479, 0.1651, 0.3204, 0.4887, 0.6559, 0.7995, 0.9175, 1.0072, 1.0692, 1.1065, 1.1232, 1.124, 1.1133, 1.0959, 1.0753, 1.0543, 1.0349, 1.0182, 1.005, 0.9953, 0.9888, 0.9854, 0.9843, 0.9849, 0.9867, 0.9891, 0.9917, 0.9943, 0.9967, 0.9985, 1, 1);
-  }
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-  --island: rgba(255, 253, 247, 0.94);
-  --island-raised: rgba(68, 57, 12, 0.06);
-  --island-raised-hover: rgba(68, 57, 12, 0.11);
-  --island-line: rgba(68, 57, 12, 0.1);
-  --island-ink: #29250f;
-  --island-secondary: #676044;
-  --island-muted: #a39c80;
-  --island-brand: #efd01d;
-  --island-brand-hover: #dfbe09;
-  --island-glyph: #44390c;
-  --island-glyph-bg: rgba(239, 208, 29, 0.26);
-  --island-glyph-line: rgba(201, 169, 0, 0.32);
-  --island-warn: #9a621b;
-  --island-warn-bg: rgba(154, 98, 27, 0.12);
-  --island-warn-line: rgba(154, 98, 27, 0.24);
-  --island-glow: rgba(239, 208, 29, 0.18);
-  --island-glow-buddy: rgba(239, 208, 29, 0.2);
-  --island-glow-warn: rgba(154, 98, 27, 0.1);
-  --island-track: rgba(68, 57, 12, 0.07);
-  --island-track-fill: rgba(201, 169, 0, 0.8);
-  --island-grabber: rgba(68, 57, 12, 0.22);
-  --island-confetti-1: #efd01d;
-  --island-confetti-2: #44390c;
-  --island-confetti-3: #c9a900;
-  --island-spark: #c9a900;
-  --island-mark-pool: transparent;
-  --island-mark-pool-edge: transparent;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --island: rgba(255, 253, 247, 0.94);
-    --island-raised: rgba(68, 57, 12, 0.06);
-    --island-raised-hover: rgba(68, 57, 12, 0.11);
-    --island-line: rgba(68, 57, 12, 0.1);
-    --island-ink: #29250f;
-    --island-secondary: #676044;
-    --island-muted: #a39c80;
-    --island-brand: #efd01d;
-    --island-brand-hover: #dfbe09;
-    --island-glyph: #44390c;
-    --island-glyph-bg: rgba(239, 208, 29, 0.26);
-    --island-glyph-line: rgba(201, 169, 0, 0.32);
-    --island-warn: #9a621b;
-    --island-warn-bg: rgba(154, 98, 27, 0.12);
-    --island-warn-line: rgba(154, 98, 27, 0.24);
-    --island-glow: rgba(239, 208, 29, 0.18);
-    --island-glow-buddy: rgba(239, 208, 29, 0.2);
-    --island-glow-warn: rgba(154, 98, 27, 0.1);
-    --island-track: rgba(68, 57, 12, 0.07);
-    --island-track-fill: rgba(201, 169, 0, 0.8);
-    --island-grabber: rgba(68, 57, 12, 0.22);
-    --island-confetti-1: #efd01d;
-    --island-confetti-2: #44390c;
-    --island-confetti-3: #c9a900;
-    --island-spark: #c9a900;
-    --island-mark-pool: transparent;
-    --island-mark-pool-edge: transparent;
   }
 }
 
@@ -180,28 +101,12 @@ button {
   border: 1px solid var(--island-line);
   border-top: 0;
   border-radius: 0 0 23px 23px;
-  background:
-    radial-gradient(circle at 18% 10%, var(--island-glow), transparent 36%),
-    var(--island);
-  backdrop-filter: blur(28px) saturate(1.18);
-  -webkit-backdrop-filter: blur(28px) saturate(1.18);
+  background: var(--island);
   transform-origin: 50% 0;
 }
 
 .island[data-style="bloom"] .island-body {
   border-radius: 0 0 26px 26px;
-}
-
-.island[data-style="buddy"] .island-body {
-  background:
-    radial-gradient(circle at 12% 58%, var(--island-glow-buddy), transparent 38%),
-    var(--island);
-}
-
-.island[data-kind="needs_input"] .island-body {
-  background:
-    radial-gradient(circle at 11% 56%, var(--island-glow-warn), transparent 41%),
-    var(--island);
 }
 
 /* Faint handle at the lower edge: the only affordance saying "this can be
@@ -226,7 +131,7 @@ button {
 
 /* Only drawn on displays that actually have a camera housing to hang from.
  * Centered on an external monitor it would just be an unexplained black tab.
- * It is hardware-coloured, so it stays black in the light theme too. */
+ * It is hardware-coloured. */
 .camera-bridge {
   position: absolute;
   top: 0;
@@ -235,7 +140,7 @@ button {
   width: 154px;
   height: 12px;
   border-radius: 0 0 9px 9px;
-  background: #050505;
+  background: #000;
   transform: translateX(-50%);
 }
 
@@ -291,6 +196,8 @@ button {
 
 /* ---------------------------------------------------------------- bloom */
 
+/* Whose alert it is: the agent's own logo, with one of Samlu's icons on its
+ * corner saying what happened. */
 .agent-mark {
   position: relative;
   z-index: 1;
@@ -299,17 +206,57 @@ button {
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  border: 1px solid var(--island-glyph-line);
-  border-radius: 13px;
   color: var(--island-glyph);
-  background: var(--island-glyph-bg);
   transition: transform 320ms var(--ease-pop);
 }
 
 .island[data-kind="needs_input"] .agent-mark {
   color: var(--island-warn);
-  background: var(--island-warn-bg);
-  border-color: var(--island-warn-line);
+}
+
+.agent-mark .agent-logo {
+  width: 38px;
+  height: 38px;
+}
+
+.agent-logo.plain {
+  background: #1d1b14;
+  color: var(--island-secondary);
+}
+
+.badge {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 7px 0 0 0;
+  background: currentColor;
+  box-shadow: 0 0 0 2.5px var(--island);
+}
+
+.badge > * {
+  color: #171304;
+}
+
+/* Buddy keeps the Samlu mark as its character; the logo joins the words. */
+.meta-logo {
+  display: none;
+}
+
+.island[data-style="buddy"] .meta-logo {
+  display: block;
+  align-self: center;
+  width: 15px;
+  height: 15px;
+  line-height: 0;
+}
+
+.meta-logo .agent-logo {
+  width: 15px;
+  height: 15px;
 }
 
 .glyph {
@@ -317,12 +264,12 @@ button {
   display: none;
 }
 
-.glyph path {
+svg.glyph {
+  width: 13px;
+  height: 13px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .glyph-check path {
@@ -341,13 +288,12 @@ button {
 
 .glyph-dots {
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .glyph-dots i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
+  width: 3px;
+  height: 3px;
   background: currentColor;
   animation: typing 1.3s ease-in-out infinite;
 }
@@ -369,7 +315,7 @@ button {
   bottom: -1px;
   left: -1px;
   border: 1.5px solid var(--island-warn);
-  border-radius: 13px;
+  border-radius: 11px;
   opacity: 0;
   pointer-events: none;
 }
@@ -458,8 +404,8 @@ button {
 }
 
 /* The mark is never recoloured, and its olive half all but disappears on the
- * near-black island. A soft, edgeless pool of light behind it (not a tile)
- * gives the olive something to sit on. Light theme needs none. */
+ * black island. A soft, edgeless pool of light behind it (not a tile)
+ * gives the olive something to sit on. */
 .buddy::before {
   content: "";
   position: absolute;
@@ -714,24 +660,6 @@ button {
   20% { transform: translateY(-20px); }
   27% { transform: scale(1.08, 0.92); }
   33% { transform: none; }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .island-body {
-    background: #10100e;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-
-  :root[data-theme="light"] .island-body {
-    background: #fffdf7;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .island-body {
-    background: #fffdf7;
-  }
 }
 
 /* Reduce Motion keeps state legible (colour, glyphs, the halo's place) and

@@ -7,6 +7,7 @@
 //! plays sounds, shows the island and refreshes the tray.
 
 use super::approvals::{Decision, PendingApprovals};
+use super::discovery::{self, Found, Scanner};
 use super::island_queue::{Card, CardKind, IslandQueue};
 use super::sessions::{SessionInfo, SessionState, Sessions};
 use super::shortcuts;
@@ -276,6 +277,24 @@ fn tray_signature(sessions: &[SessionInfo]) -> Vec<(String, String, String, Sess
         .collect()
 }
 
+/// Everything a page shows about a session except its times.
+fn found_signature(
+    sessions: &[SessionInfo],
+) -> Vec<(String, String, SessionState, Option<String>, String)> {
+    sessions
+        .iter()
+        .map(|s| {
+            (
+                s.agent.clone(),
+                s.session_id.clone(),
+                s.state,
+                s.name.clone(),
+                s.project_label.clone(),
+            )
+        })
+        .collect()
+}
+
 fn approval_card(request_id: &str, request: &ApprovalRequest, now: DateTime<Utc>) -> Card {
     Card {
         id: format!("card-{request_id}"),
@@ -345,6 +364,8 @@ pub struct Change {
 pub struct AgentHub {
     app_data_dir: PathBuf,
     sessions: Sessions,
+    /// The sessions seen on this computer at the last look.
+    found: Mutex<Found>,
     approvals: PendingApprovals,
     queue: Mutex<IslandQueue>,
     /// Serialises "snapshot the queue, show it" so the island never receives
@@ -367,6 +388,7 @@ impl AgentHub {
         Self {
             app_data_dir: app_data_dir.to_path_buf(),
             sessions: Sessions::new(),
+            found: Mutex::new(Found::default()),
             approvals: PendingApprovals::new(),
             queue: Mutex::new(IslandQueue::new()),
             present_lock: Mutex::new(()),
@@ -757,8 +779,9 @@ impl AgentHub {
 
     /// Sessions changed: tell the pages, and the tray when its menu differs.
     fn broadcast_sessions(&self, app: &AppHandle) {
-        let list = self.sessions.list();
+        let list = self.sessions_list();
         let _ = app.emit("agents://sessions", &list);
+        crate::notch::sessions_changed(app, &list);
         let signature = tray_signature(&list);
         let changed = {
             let mut shown = lock(&self.tray_shown);
@@ -860,6 +883,9 @@ impl AgentHub {
         };
         self.keep_waiting(&event.agent, &event.session_id);
         self.settle(app, &change);
+        if event.kind != AgentEventKind::NeedsInput {
+            crate::notch::look(app);
+        }
         crate::notify::present_event(app.clone(), state, event);
     }
 
@@ -1047,8 +1073,23 @@ impl AgentHub {
         self.sync_shortcuts(app);
     }
 
+    /// Every session running here, from the agents' own records and hooks.
     pub fn sessions_list(&self) -> Vec<SessionInfo> {
-        self.sessions.list()
+        let found = lock(&self.found).clone();
+        discovery::merge(&found, self.sessions.list(), Utc::now())
+    }
+
+    /// Takes a fresh look at what is running. Returns true, after telling the
+    /// pages, when anything they show is different.
+    fn refresh_found(&self, app: &AppHandle, scanner: &mut Scanner) -> bool {
+        let before = found_signature(&self.sessions_list());
+        let fresh = scanner.scan();
+        *lock(&self.found) = fresh;
+        let changed = found_signature(&self.sessions_list()) != before;
+        if changed {
+            self.broadcast_sessions(app);
+        }
+        changed
     }
 
     /// Drops sessions silent for 12 hours.
@@ -1061,7 +1102,19 @@ impl AgentHub {
     /// Where a session lives. Every approval touches the registry with its
     /// origin, so a card's session is always known until it ends or is pruned.
     fn origin_of(&self, agent: &str, session_id: &str) -> Option<super::origin::SessionOrigin> {
-        self.sessions.get(agent, session_id).map(|s| s.origin)
+        let found = lock(&self.found)
+            .sessions
+            .iter()
+            .find(|s| s.agent == agent && s.session_id == session_id)
+            .map(|s| s.origin.clone());
+        let hooked = self.sessions.get(agent, session_id).map(|s| s.origin);
+        match (found, hooked) {
+            (Some(mut found), Some(hooked)) => {
+                found.merge(&hooked);
+                Some(found)
+            }
+            (found, hooked) => found.or(hooked),
+        }
     }
 
     fn app_data_dir(&self) -> &Path {
@@ -1098,6 +1151,27 @@ pub fn start_prune_timer(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(PRUNE_EVERY);
         app.state::<Arc<AgentHub>>().prune(&app);
+    });
+}
+
+/// How often Samlu looks for running sessions. Hooks still report at once;
+/// this only catches what no hook announced.
+const LOOK_EVERY: Duration = Duration::from_secs(3);
+/// While nothing is running and nobody is looking, less often.
+const LOOK_WHEN_QUIET: Duration = Duration::from_secs(8);
+
+/// Keeps the list of running sessions current in the background.
+pub fn start_discovery(app: AppHandle) {
+    std::thread::spawn(move || {
+        let Some(mut scanner) = Scanner::new() else {
+            return;
+        };
+        loop {
+            let hub = app.state::<Arc<AgentHub>>().inner().clone();
+            hub.refresh_found(&app, &mut scanner);
+            let quiet = hub.sessions_list().is_empty();
+            crate::notch::wait_for_look(&app, if quiet { LOOK_WHEN_QUIET } else { LOOK_EVERY });
+        }
     });
 }
 

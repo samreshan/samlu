@@ -31,37 +31,37 @@
 
 /* Written twice like presence.css: the explicit Dark choice, then System. */
 :root[data-theme="dark"] {
-  --window-bg: #1b1a15;
-  --sidebar-bg: #222119;
-  --group-bg: #272620;
-  --group-edge: rgba(255, 248, 219, 0.07);
-  --row-line: rgba(255, 248, 219, 0.075);
-  --control-bg: #34332b;
-  --control-edge: rgba(255, 248, 219, 0.12);
+  --window-bg: #000;
+  --sidebar-bg: #000;
+  --group-bg: #0c0b08;
+  --group-edge: rgba(255, 248, 219, 0.11);
+  --row-line: rgba(255, 248, 219, 0.08);
+  --control-bg: #1a1913;
+  --control-edge: rgba(255, 248, 219, 0.15);
   --control-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
-  --control-pressed: #3d3c33;
+  --control-pressed: #28261d;
   --nav-selected: rgba(255, 248, 219, 0.09);
   --nav-hover: rgba(255, 248, 219, 0.05);
   --switch-off: rgba(255, 248, 219, 0.17);
-  --code-bg: #131210;
+  --code-bg: #000;
   --code-ink: #ebe5d0;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --window-bg: #1b1a15;
-    --sidebar-bg: #222119;
-    --group-bg: #272620;
-    --group-edge: rgba(255, 248, 219, 0.07);
-    --row-line: rgba(255, 248, 219, 0.075);
-    --control-bg: #34332b;
-    --control-edge: rgba(255, 248, 219, 0.12);
+    --window-bg: #000;
+    --sidebar-bg: #000;
+    --group-bg: #0c0b08;
+    --group-edge: rgba(255, 248, 219, 0.11);
+    --row-line: rgba(255, 248, 219, 0.08);
+    --control-bg: #1a1913;
+    --control-edge: rgba(255, 248, 219, 0.15);
     --control-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
-    --control-pressed: #3d3c33;
+    --control-pressed: #28261d;
     --nav-selected: rgba(255, 248, 219, 0.09);
     --nav-hover: rgba(255, 248, 219, 0.05);
     --switch-off: rgba(255, 248, 219, 0.17);
-    --code-bg: #131210;
+    --code-bg: #000;
     --code-ink: #ebe5d0;
   }
 }
@@ -483,6 +483,15 @@ html[data-platform="windows"] .mac-only {
   font-size: 0.75rem;
 }
 
+.button.small svg {
+  display: block;
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
 .button:disabled {
   opacity: 0.5;
 }
@@ -575,7 +584,7 @@ html[data-platform="windows"] .mac-only {
   border-radius: 13px;
   background:
     no-repeat 9px 50% / 12px
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23736d55' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='6' cy='6' r='4.2'/%3E%3Cpath d='M9.2 9.2 12.5 12.5'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23736d55' stroke-width='1.6'%3E%3Cpath d='M2 10.5V7a5 5 0 0 1 5-5H10.5V10.5Zm8.5 0 2 2'/%3E%3Cpath d='M11.5 13h3' stroke-width='3'/%3E%3C/svg%3E"),
     var(--control-bg);
 }
 
@@ -788,13 +797,13 @@ kbd,
 .pill.good {
   background: var(--success-soft);
   color: var(--success);
-  --pill-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5'/%3E%3C/svg%3E");
+  --pill-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.3'%3E%3Cpath d='m2.5 8.25 3.6 3.6 7.4-8'/%3E%3C/svg%3E");
 }
 
 .pill.warn {
   background: var(--warning-soft);
   color: var(--warning);
-  --pill-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M6 3v3.5M6 9h.01'/%3E%3C/svg%3E");
+  --pill-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='3'%3E%3Cpath d='M8 2v7.5M8 11.5v3'/%3E%3C/svg%3E");
 }
 
 .status-dot {
@@ -1053,18 +1062,6 @@ kbd,
   gap: 12px;
 }
 
-.activity-item .status-dot {
-  margin-top: 5px;
-}
-
-.activity-item .status-dot.good {
-  background: var(--success);
-}
-
-.activity-item .status-dot.warn {
-  background: var(--warning);
-}
-
 .activity-item .row-label::first-letter {
   text-transform: uppercase;
 }
@@ -1095,8 +1092,16 @@ kbd,
   cursor: pointer;
 }
 
-.session-item .status-dot {
-  margin-top: 5px;
+.session-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.session-item .agent-logo,
+.activity-item .agent-logo {
+  width: 26px;
+  height: 26px;
 }
 
 .session-item .status-dot.working {
@@ -1108,7 +1113,7 @@ kbd,
 }
 
 .session-item .status-dot.idle {
-  background: var(--success);
+  background: var(--ink-muted);
 }
 
 .range {

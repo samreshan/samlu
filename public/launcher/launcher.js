@@ -37,6 +37,10 @@ const el = {
   hotkey: document.getElementById("hotkey"),
   legend: document.getElementById("legend"),
   action: document.getElementById("action"),
+  preview: document.getElementById("preview"),
+  previewFrame: document.getElementById("preview-frame"),
+  previewName: document.getElementById("preview-name"),
+  previewAbout: document.getElementById("preview-about"),
   legendDescribe: document.getElementById("legend-describe"),
 };
 const SEARCH_PLACEHOLDER = el.query.placeholder;
@@ -112,35 +116,36 @@ const STATUS = {
   idle: "Idle",
 };
 
-const SVG = (body) => `<svg viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
+// Which icon of the Samlu set each kind of row, or Samlu command, wears.
 const ICONS = {
-  app: SVG('<rect x="2.5" y="2.5" width="11" height="11" rx="3"/><path d="M5.5 8h5M8 5.5v5"/>'),
-  project: SVG('<path d="M2 4.6c0-.9.7-1.6 1.6-1.6h2.6l1.4 1.5h4.8c.9 0 1.6.7 1.6 1.6v5.3c0 .9-.7 1.6-1.6 1.6H3.6c-.9 0-1.6-.7-1.6-1.6Z"/>'),
-  file: SVG('<path d="M4 2h5l3 3v8.4c0 .3-.3.6-.6.6H4.6a.6.6 0 0 1-.6-.6V2.6c0-.3.3-.6.6-.6Z"/><path d="M9 2v3h3"/>'),
-  content: SVG('<path d="M4 2h5l3 3v8.4c0 .3-.3.6-.6.6H4.6a.6.6 0 0 1-.6-.6V2.6c0-.3.3-.6.6-.6Z"/><path d="M6 8h4M6 10.5h3"/>'),
-  open_launcher_settings: SVG('<circle cx="7" cy="7" r="3.5"/><path d="m9.6 9.6 3.4 3.4"/>'),
-  snippet: SVG('<path d="M6 3.5 3.5 8 6 12.5M10 3.5 12.5 8 10 12.5"/>'),
-  clipboard: SVG('<rect x="3.5" y="3" width="9" height="11" rx="1.5"/><path d="M6 3V2h4v1"/>'),
-  open_settings: SVG('<circle cx="8" cy="8" r="2"/><path d="M8 1.8v1.6M8 12.6v1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M1.8 8h1.6M12.6 8h1.6M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/>'),
-  color_picker: SVG('<path d="M10.2 2.6a1.7 1.7 0 0 1 2.4 2.4l-1.4 1.4-2.4-2.4Z"/><path d="m8.8 4 3.2 3.2M9.6 4.8 3.4 11l-.9 2.5 2.5-.9 6.2-6.2"/>'),
-  manage_snippets: SVG('<path d="M6 3.5 3.5 8 6 12.5M10 3.5 12.5 8 10 12.5"/>'),
-  open_terminal: SVG('<rect x="2" y="3" width="12" height="10" rx="1.6"/><path d="m4.8 6.5 1.8 1.5-1.8 1.5M8.4 10h2.8"/>'),
-  check_for_updates: SVG('<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>'),
-  action: SVG('<path d="M5.5 3.5h5M5.5 8h5M5.5 12.5h5"/>'),
-  task: SVG('<path d="M1.8 8.2h2.6L6.2 4l3.4 8 1.8-3.8h2.8"/>'),
-  script: SVG('<path d="M5 3.6v8.8c0 .5.5.7.9.5l6.8-4.4c.4-.2.4-.8 0-1L5.9 3.1c-.4-.2-.9 0-.9.5Z"/>'),
+  app: "app",
+  project: "projects",
+  file: "file",
+  content: "content",
+  snippet: "snippet",
+  clipboard: "clipboard",
+  action: "list",
+  task: "pulse",
+  script: "play",
+  open_launcher_settings: "launcher",
+  open_projects_settings: "projects",
+  open_settings: "general",
+  open_terminal: "terminal",
+  color_picker: "colors",
+  manage_snippets: "snippet",
+  check_for_updates: "update",
 };
-ICONS.open_projects_settings = ICONS.open_settings;
 // Project actions without an app icon to show.
 const ACTION_ICONS = {
-  open: ICONS.app,
-  reveal: ICONS.project,
-  copy_path: ICONS.clipboard,
-  url: SVG('<path d="M6.7 8.7a3.3 3.3 0 0 0 5 .4l2-2a3.3 3.3 0 0 0-4.7-4.7l-1.1 1.1"/><path d="M9.3 7.3a3.3 3.3 0 0 0-5-.4l-2 2a3.3 3.3 0 0 0 4.7 4.7l1.1-1.1"/>'),
-  terminal: ICONS.open_terminal,
-  task: ICONS.script,
-  script: ICONS.script,
+  open: "window",
+  reveal: "projects",
+  copy_path: "copy",
+  url: "link",
+  terminal: "terminal",
+  task: "play",
+  script: "play",
 };
+const icon = (name) => window.SAMLU_ICONS.svg(name || "list");
 const GLYPHS = { calculation: "=" };
 
 const HOTKEY_SYMBOLS = {
@@ -468,6 +473,113 @@ async function runSlowSearch(query, current) {
 
 /* ------------------------------------------------------------------ render */
 
+/* -------------------------------------------------------------- thumbnails */
+
+const PICTURE = /\.(jpe?g|png|webp|heic|heif|avif|tiff?|gif)$/i;
+/** A file can show itself: a picture, a document's first page, a film. */
+const isFile = (result) => result?.kind === "content" || result?.kind === "file";
+const isPicture = (result) => isFile(result) && PICTURE.test(result.target);
+
+/** What launcher_picture gave for a file, newest last. Kept small: a preview
+ * is a few hundred kilobytes, and the files themselves are on this disk. */
+const pictureCache = new Map();
+const PICTURES_KEPT = 160;
+
+/** What the file looks like, as `{ url, width, height }`, or null if there is
+ * nothing to show. The width is 0 for anything but a picture. */
+function loadPicture(path, large) {
+  const key = `${large ? "large" : "small"}:${path}`;
+  const known = pictureCache.get(key);
+  if (known) return known;
+  const loading = invoke("launcher_picture", { path, large }).catch(() => null);
+  pictureCache.set(key, loading);
+  if (pictureCache.size > PICTURES_KEPT) pictureCache.delete(pictureCache.keys().next().value);
+  return loading;
+}
+
+/** A row's own thumbnail. Samlu's icon holds its place until it is read, and
+ * stays if there is none. */
+function thumbnailTile(result) {
+  const tile = document.createElement("span");
+  tile.className = "result-tile picture";
+  tile.setAttribute("aria-hidden", "true");
+  tile.innerHTML = icon(isPicture(result) ? "picture" : ICONS[result.kind]);
+  loadPicture(result.target, false).then((picture) => {
+    if (!picture) return;
+    const image = document.createElement("img");
+    image.alt = "";
+    image.src = picture.url;
+    // Pages are read from the top, so that is the part worth a small square.
+    tile.classList.toggle("page", !picture.width);
+    tile.replaceChildren(image);
+  });
+  return tile;
+}
+
+/** The preview stands beside the list only while you are describing a file or
+ * looking for pictures, so an ordinary search keeps its full width. */
+function wantsPreview() {
+  if (view !== "results" || !results.some(isFile)) return false;
+  return el.query.value.trim().startsWith(DESCRIBE_PREFIX) || Boolean(extension && PICTURE.test("." + extension));
+}
+
+let previewed = "";
+
+function updatePreview() {
+  const shown = wantsPreview();
+  if (el.preview.hidden === shown) {
+    el.preview.hidden = !shown;
+    el.preview.parentElement.dataset.preview = String(shown);
+  }
+  const result = shown ? results[selectedIndex] : null;
+  const path = result?.target || "";
+  if (path === previewed) return;
+  previewed = path;
+  if (!result) {
+    el.previewFrame.replaceChildren();
+    return;
+  }
+  el.previewName.textContent = result.title;
+  const passage = document.createDocumentFragment();
+  if (result.kind === "content") appendMarked(passage, result.subtitle || "");
+  else passage.append(result.subtitle || "");
+  el.previewAbout.replaceChildren(passage);
+  const blank = () => {
+    const tile = document.createElement("span");
+    tile.className = "preview-blank";
+    tile.innerHTML = icon(isPicture(result) ? "picture" : ICONS[result.kind]);
+    el.previewFrame.replaceChildren(tile);
+  };
+  if (!isFile(result)) {
+    blank();
+    return;
+  }
+  // The row's small copy, already here, stands in until the large one is read.
+  const show = (picture) => {
+    if (previewed !== path) return;
+    if (!picture) {
+      if (!el.previewFrame.querySelector("img")) blank();
+      return;
+    }
+    const image = document.createElement("img");
+    image.alt = "";
+    image.src = picture.url;
+    if (!picture.width) image.className = "page";
+    el.previewFrame.replaceChildren(image);
+    // A picture's size says something; a document keeps the passage found.
+    if (!picture.width) return;
+    const type = PICTURE.exec(path)[1].toUpperCase().replace("JPG", "JPEG");
+    el.previewAbout.textContent = `${picture.width} × ${picture.height} · ${type}`;
+  };
+  el.previewFrame.replaceChildren();
+  let sharp = false;
+  loadPicture(path, false).then((picture) => !sharp && picture && show(picture));
+  loadPicture(path, true).then((picture) => {
+    sharp = true;
+    show(picture);
+  });
+}
+
 /** The app whose icon a row shows: the app itself, or the app a project
  * action opens. */
 function iconPathFor(result) {
@@ -476,6 +588,8 @@ function iconPathFor(result) {
 }
 
 function iconFor(result) {
+  if (result.kind === "agent_session") return window.SAMLU_ICONS.agent(result.agent);
+  if (isFile(result)) return thumbnailTile(result);
   const appPath = iconPathFor(result);
   if (appPath) {
     const cached = iconCache.get(appPath);
@@ -495,11 +609,11 @@ function iconFor(result) {
     tile.classList.add("glyph");
     tile.textContent = GLYPHS[result.kind];
   } else if (result.kind === "action") {
-    tile.innerHTML = ICONS[result.target] || ICONS.action;
+    tile.innerHTML = icon(ICONS[result.target]);
   } else if (result.kind === "project_action") {
-    tile.innerHTML = ACTION_ICONS[result.actionKind] || ICONS.action;
+    tile.innerHTML = icon(ACTION_ICONS[result.actionKind]);
   } else {
-    tile.innerHTML = ICONS[result.kind] || ICONS.action;
+    tile.innerHTML = icon(ICONS[result.kind]);
   }
   return tile;
 }
@@ -577,8 +691,8 @@ function statusMark(status) {
 function renderAccessory(result) {
   const side = document.createElement("span");
   side.className = "result-kind";
-  if (result.kind === "content" && /\.(?:jpe?g|png|webp)$/i.test(result.target)) {
-    side.textContent = "Image";
+  if (isPicture(result)) {
+    side.textContent = "Picture";
   } else if (result.chords?.length) {
     side.classList.add("result-keys");
     result.chords.forEach((chord) => {
@@ -682,10 +796,10 @@ function renderEmpty() {
     const filter = query.slice(SESSIONS_PREFIX.length).trim();
     if (filter) {
       headline.textContent = `No agent sessions match “${filter}”`;
-      hint.textContent = "Sessions are found by their agent or project name.";
+      hint.textContent = "Sessions are found by their name, agent or project.";
     } else {
       headline.textContent = "No agent sessions yet";
-      hint.textContent = "Claude Code and Codex sessions appear here while they run.";
+      hint.textContent = "Claude Code, Codex and terminal agents appear here while they run.";
     }
   } else if (query.startsWith("@")) {
     headline.textContent = "Nothing in clipboard history";
@@ -737,7 +851,7 @@ function render({ keepScroll = false } = {}) {
  * panel never outgrows the window. */
 async function fitPanel() {
   const notice = el.notice.offsetHeight;
-  const content = view === "task" ? MAX_BODY_H : el.results.offsetHeight;
+  const content = view === "task" ? MAX_BODY_H : Math.max(el.results.offsetHeight, el.preview.offsetHeight);
   const body = Math.min(MAX_BODY_H - notice, content);
   const height = SEARCH_H + notice + body + FOOTER_H;
   const sequence = ++fitSequence;
@@ -788,6 +902,7 @@ function updateSelection(scroll) {
     el.query.removeAttribute("aria-activedescendant");
   }
   updateAction();
+  updatePreview();
 }
 
 function setSelected(index, scroll = false) {
@@ -1301,7 +1416,7 @@ async function listAgentSessions() {
 function filterAgentSessions(sessions, filter) {
   const needle = filter.toLowerCase();
   if (!needle) return sessions;
-  return sessions.filter((session) => `${session.agentLabel}\n${session.projectLabel}`.toLowerCase().includes(needle));
+  return sessions.filter((session) => `${session.agentLabel}\n${session.projectLabel}\n${session.name || ""}`.toLowerCase().includes(needle));
 }
 
 /** "2 min ago" from an RFC 3339 timestamp, as the backend serialises it. */
@@ -1321,8 +1436,9 @@ function agentSessionRow(session) {
     id: `session:${session.agent}:${session.sessionId}`,
     kind: "agent_session",
     section: "Sessions",
-    title: `${session.agentLabel} — ${session.projectLabel}`,
-    subtitle: `${STATUS[session.state] || session.state} · ${agoText(session.lastEventAt)}`,
+    title: session.name || session.projectLabel || session.agentLabel,
+    // The state itself is on the right of the row.
+    subtitle: [session.agentLabel, session.name && session.projectLabel, agoText(session.lastEventAt)].filter(Boolean).join(" · "),
     target: session.sessionId,
     agent: session.agent,
     state: session.state,

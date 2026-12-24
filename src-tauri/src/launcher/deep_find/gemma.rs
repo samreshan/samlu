@@ -349,23 +349,10 @@ impl Server {
         if size > super::rules::MAX_DOCUMENT_BYTES {
             return Err("Image exceeds 64 MiB".into());
         }
-        let mut reader = image::ImageReader::open(path).map_err(|e| e.to_string())?;
-        let mut limits = image::Limits::default();
-        limits.max_image_width = Some(16384);
-        limits.max_image_height = Some(16384);
-        limits.max_alloc = Some(256 * 1024 * 1024);
-        reader.limits(limits);
-        let image = reader
-            .decode()
-            .map_err(|e| e.to_string())?
-            .thumbnail(1024, 1024);
-        let mut bytes = std::io::Cursor::new(Vec::new());
-        image
-            .write_to(&mut bytes, image::ImageFormat::Png)
-            .map_err(|e| e.to_string())?;
-        let data = base64::engine::general_purpose::STANDARD.encode(bytes.into_inner());
+        let picture = crate::launcher::pictures::for_model(path)?;
+        let data = base64::engine::general_purpose::STANDARD.encode(picture.bytes);
         let input = serde_json::json!([{"content": [{
-            "type": "image_url", "image_url": {"url": format!("data:image/png;base64,{data}")}
+            "type": "image_url", "image_url": {"url": format!("data:{};base64,{data}", picture.mime)}
         }]}]);
         self.request_embeddings(input, 1)?
             .pop()

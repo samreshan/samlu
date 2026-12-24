@@ -25,6 +25,8 @@ pub struct SessionInfo {
     pub session_id: String,
     pub project_path: String,
     pub project_label: String,
+    /// What the agent calls the session, when Samlu could read it.
+    pub name: Option<String>,
     pub state: SessionState,
     pub origin: SessionOrigin,
     pub started_at: DateTime<Utc>,
@@ -82,6 +84,7 @@ impl Sessions {
                 session_id: session_id.to_string(),
                 project_path: project_path.to_string(),
                 project_label: project_label(project_path),
+                name: None,
                 state: state.unwrap_or(SessionState::Idle),
                 origin: origin.clone(),
                 started_at: now,

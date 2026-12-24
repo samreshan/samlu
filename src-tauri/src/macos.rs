@@ -40,6 +40,18 @@ extern "C" {
     fn samlu_activate_application(pid: i32, bundle_identifier: *const i8) -> bool;
     fn samlu_post_paste_shortcut() -> bool;
     fn samlu_is_developer_id_signed() -> bool;
+    fn samlu_notch_watch(window: *mut std::ffi::c_void, callback: extern "C" fn(i32));
+    fn samlu_notch_set_enabled(enabled: bool);
+    fn samlu_notch_set_body(width: f64, height: f64);
+    fn samlu_notch_pointed(out: *mut f64);
+    fn samlu_notch_present(
+        window: *mut std::ffi::c_void,
+        mode: i32,
+        width: f64,
+        height: f64,
+        out: *mut f64,
+    ) -> bool;
+    fn samlu_notch_hide(window: *mut std::ffi::c_void);
 }
 
 #[derive(Clone, Debug)]
@@ -323,5 +335,75 @@ pub fn present_application_window(window: &WebviewWindow) -> bool {
     match window.ns_window() {
         Ok(pointer) => unsafe { samlu_present_application_window(pointer) },
         Err(_) => false,
+    }
+}
+
+/// Whether this platform has a notch surface at all.
+pub const HAS_NOTCH_SURFACE: bool = true;
+
+/// Where the notch window ended up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NotchPlace {
+    /// The camera housing, or the strip standing in for it.
+    pub width: f64,
+    /// 0 when the panel floats rather than hanging from the housing.
+    pub height: f64,
+    pub attached: bool,
+}
+
+/// Reports the pointer resting on the notch (1), leaving the open panel (0)
+/// displays changing (2), the neighbour's window moving (3) and the pointer
+/// moving over the open list (4). Watching the
+/// pointer needs no permission.
+pub fn notch_watch(window: &WebviewWindow, callback: extern "C" fn(i32)) {
+    if let Ok(pointer) = window.ns_window() {
+        unsafe { samlu_notch_watch(pointer, callback) };
+    }
+}
+
+pub fn notch_set_enabled(enabled: bool) {
+    unsafe { samlu_notch_set_enabled(enabled) };
+}
+
+/// The panel's drawn size: only that part of the window takes clicks.
+/// Where the pointer is on the open list, from the window's top left, or
+/// negative. Call from the watch's callback.
+pub fn notch_pointed() -> (f64, f64) {
+    let mut out = [-1.0f64; 2];
+    unsafe { samlu_notch_pointed(out.as_mut_ptr()) };
+    (out[0], out[1])
+}
+
+pub fn notch_set_body(width: f64, height: f64) {
+    unsafe { samlu_notch_set_body(width, height) };
+}
+
+/// Places and shows the notch window without activating Samlu. `None` when
+/// there is nowhere to show it.
+pub fn notch_present(
+    window: &WebviewWindow,
+    mode: crate::notch::Mode,
+    width: f64,
+    height: f64,
+) -> Option<NotchPlace> {
+    let pointer = window.ns_window().ok()?;
+    let mut out = [0.0f64; 3];
+    let mode = match mode {
+        crate::notch::Mode::Rest => 1,
+        crate::notch::Mode::Open => 2,
+        crate::notch::Mode::Moment => 3,
+    };
+    unsafe { samlu_notch_present(pointer, mode, width, height, out.as_mut_ptr()) }.then_some(
+        NotchPlace {
+            width: out[0],
+            height: out[1],
+            attached: out[2] > 0.0,
+        },
+    )
+}
+
+pub fn notch_hide(window: &WebviewWindow) {
+    if let Ok(pointer) = window.ns_window() {
+        unsafe { samlu_notch_hide(pointer) };
     }
 }

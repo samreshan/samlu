@@ -17,7 +17,7 @@
       <!-- Listening and working: one pill. Its parts show or hide by state. -->
       <section class="layer capsule" id="capsule" data-active="true">
         <button class="round-button cancel-button" id="cancel-recording" type="button" aria-label="Cancel recording">
-          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
+          <i data-icon="close"></i>
         </button>
 
         <span class="samlu-bead" id="bead" aria-hidden="true"></span>
@@ -28,7 +28,7 @@
 
         <span class="working" aria-hidden="true">
           <span class="heard" id="heard">
-            <svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5" /></svg>Heard
+            <i data-icon="check"></i>Heard
           </span>
           <span class="working-label" id="working-label">Writing it down</span>
           <span class="travel"><i></i><i></i><i></i></span>
@@ -45,7 +45,7 @@
       <!-- Landed: the pill folds into a check and a word. -->
       <section class="layer landed" id="landed" data-active="false">
         <span class="landed-mark" aria-hidden="true">
-          <svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5" /></svg>
+          <i data-icon="check"></i>
         </span>
         <strong id="landed-label">Inserted</strong>
         <span id="landed-note"></span>
@@ -54,8 +54,8 @@
       <!-- Short-lived notices: copied instead of inserted, or voice unavailable. -->
       <section class="layer notice" id="notice" data-active="false">
         <span class="notice-mark" aria-hidden="true">
-          <svg class="mark-copied" viewBox="0 0 14 14"><rect x="4.5" y="4.5" width="7" height="7" rx="1.6" /><path d="M9.5 4.5V3.6c0-.6-.5-1.1-1.1-1.1H3.6c-.6 0-1.1.5-1.1 1.1v4.8c0 .6.5 1.1 1.1 1.1h.9" /></svg>
-          <svg class="mark-alert" viewBox="0 0 14 14"><path d="M7 4v3.6M7 10h.01" /><circle cx="7" cy="7" r="5.2" /></svg>
+          <i data-icon="copy" class="mark-copied"></i>
+          <i data-icon="alert" class="mark-alert"></i>
         </span>
         <div class="notice-copy">
           <strong id="notice-title">Copied instead</strong>
@@ -67,8 +67,8 @@
       <section class="layer recovery" id="recovery" data-active="false">
         <div class="recovery-copy">
           <span class="recovery-mark" aria-hidden="true">
-            <svg class="mark-safe" viewBox="0 0 14 14"><path d="M7 1.8l4.2 1.6v3.3c0 2.6-1.8 4.6-4.2 5.5-2.4-.9-4.2-2.9-4.2-5.5V3.4L7 1.8z" /><path d="M5.2 7l1.3 1.3L9 5.8" /></svg>
-            <svg class="mark-alert" viewBox="0 0 14 14"><path d="M7 4v3.6M7 10h.01" /><circle cx="7" cy="7" r="5.2" /></svg>
+            <i data-icon="shield" class="mark-safe"></i>
+            <i data-icon="alert" class="mark-alert"></i>
           </span>
           <div>
             <strong id="recovery-title">Kept safe</strong>
@@ -103,6 +103,7 @@
       </section>
     </main>
     <script src="../platform.js"></script>
+    <script src="../samlu-icons.js"></script>
     <script src="./preview.js"></script>
   </body>
 </html>

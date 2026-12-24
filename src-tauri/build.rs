@@ -63,12 +63,16 @@ fn build_swift_bridge() {
 fn build_macos_native() {
     println!("cargo:rerun-if-changed=native/color_sampler.m");
     println!("cargo:rerun-if-changed=native/modifier_keys.m");
+    println!("cargo:rerun-if-changed=native/notch.m");
     println!("cargo:rerun-if-changed=native/permissions.m");
+    println!("cargo:rerun-if-changed=native/picture.m");
     println!("cargo:rerun-if-changed=native/signing.m");
     cc::Build::new()
         .file("native/color_sampler.m")
         .file("native/modifier_keys.m")
+        .file("native/notch.m")
         .file("native/permissions.m")
+        .file("native/picture.m")
         .file("native/signing.m")
         .flag("-fobjc-arc")
         .flag("-fblocks")
@@ -76,6 +80,8 @@ fn build_macos_native() {
     println!("cargo:rustc-link-lib=framework=AppKit");
     println!("cargo:rustc-link-lib=framework=CoreGraphics");
     println!("cargo:rustc-link-lib=framework=AVFoundation");
+    println!("cargo:rustc-link-lib=framework=ImageIO");
+    println!("cargo:rustc-link-lib=framework=QuickLookThumbnailing");
     println!("cargo:rustc-link-lib=framework=Security");
     build_swift_bridge();
 }

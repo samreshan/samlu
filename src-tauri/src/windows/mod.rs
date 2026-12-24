@@ -892,6 +892,37 @@ pub fn expand_variables(value: &str) -> String {
     expanded
 }
 
+/// The notch surface follows a Mac's camera housing; there is none here.
+pub const HAS_NOTCH_SURFACE: bool = false;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NotchPlace {
+    pub width: f64,
+    pub height: f64,
+    pub attached: bool,
+}
+
+pub fn notch_watch(_window: &WebviewWindow, _callback: extern "C" fn(i32)) {}
+
+pub fn notch_set_enabled(_enabled: bool) {}
+
+pub fn notch_pointed() -> (f64, f64) {
+    (-1.0, -1.0)
+}
+
+pub fn notch_set_body(_width: f64, _height: f64) {}
+
+pub fn notch_present(
+    _window: &WebviewWindow,
+    _mode: crate::notch::Mode,
+    _width: f64,
+    _height: f64,
+) -> Option<NotchPlace> {
+    None
+}
+
+pub fn notch_hide(_window: &WebviewWindow) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -21,6 +21,8 @@ const el = {
   summary: byId("summary"),
   track: byId("timeout-track"),
   glyph: byId("glyph"),
+  glyphLogo: byId("glyph-logo"),
+  metaLogo: byId("meta-logo"),
   checkPath: byId("check-path"),
   arrow: byId("glyph-arrow"),
   burst: byId("burst"),
@@ -570,9 +572,16 @@ function cardAction(cardId, action) {
     });
 }
 
+/** The logo of the agent the alert came from, in both styles' places. */
+function writeLogo(agent) {
+  el.glyphLogo.replaceChildren(window.SAMLU_ICONS.agent(agent));
+  el.metaLogo.replaceChildren(window.SAMLU_ICONS.agent(agent));
+}
+
 function writeCard(queue) {
   const { card, cards, front } = queue;
   const act = (action) => () => cardAction(card.id, action);
+  writeLogo(card.agent);
   el.title.textContent = card.title || "Agent update";
   el.agent.textContent = card.agentLabel || card.agent || "Agent";
   el.project.textContent = card.project || "project";
@@ -623,6 +632,7 @@ function writeContent(payload) {
   delete el.summary.dataset.mono;
   delete el.summary.dataset.full;
   el.summary.removeAttribute("title");
+  writeLogo(payload.agentId);
   el.title.textContent = payload.title || "Agent update";
   el.agent.textContent = payload.agent || "Agent";
   el.project.textContent = payload.project || "project";
@@ -868,12 +878,6 @@ document.addEventListener("visibilitychange", () => {
 
 /* --------------------------------------------------------------- appearance */
 
-function applyAppearance(appearance) {
-  const value = ["light", "dark"].includes(appearance) ? appearance : "";
-  if (value) document.documentElement.dataset.theme = value;
-  else delete document.documentElement.dataset.theme;
-}
-
 /** `island.html?demo=approval`: a static two-card queue for checking the layout
  * without the native side. */
 const DEMO_APPROVAL = {
@@ -889,7 +893,7 @@ const DEMO_APPROVAL = {
     front: 0,
     cards: [
       {
-        id: "demo-1", kind: "approval", agent: "claude", agentLabel: "Claude", sessionId: "s1",
+        id: "demo-1", kind: "approval", agent: "claude-code", agentLabel: "Claude Code", sessionId: "s1",
         project: "samlu", title: "Run a command", detail: "npm run build -- --mode production --sourcemap",
         requestId: "r1", alwaysAllowRule: "Bash(npm run build:*)", createdAt: 0,
       },
@@ -903,12 +907,26 @@ const DEMO_APPROVAL = {
 };
 
 async function boot() {
-  invoke("get_appearance").then(applyAppearance).catch(() => {});
-  listen("appearance://changed", (event) => applyAppearance(event.payload)).catch(() => {});
   await listen("island://show", (event) => render(event.payload));
   await listen("island://note", (event) => showNote(event.payload));
-  if (new URLSearchParams(location.search).get("demo") === "approval") {
+  const demo = new URLSearchParams(location.search).get("demo");
+  if (demo === "approval") {
     render(DEMO_APPROVAL);
+    return;
+  }
+  if (demo) {
+    // `?demo=completed`, `?demo=turn_finished`, with `&style=buddy`.
+    render({
+      kind: demo,
+      style: new URLSearchParams(location.search).get("style") || "bloom",
+      hasNotch: false,
+      persistent: true,
+      title: demo === "completed" ? "Task completed" : "Turn finished",
+      agentId: "codex",
+      agent: "Codex",
+      project: "samlu",
+      summary: "Finished the upload tests and checked the macOS build.",
+    });
     return;
   }
   await invoke("agent_island_ready");

@@ -186,6 +186,32 @@ pub fn known_files(conn: &Connection, visual: bool) -> Result<Vec<(String, f64, 
         .map_err(|error| error.to_string())
 }
 
+/// Every picture that has a meaning vector.
+pub fn pictures(conn: &Connection) -> Result<Vec<String>, String> {
+    let mut statement = conn
+        .prepare(
+            "SELECT DISTINCT f.path FROM files f JOIN segments s ON s.file = f.id
+             WHERE s.kind = 'image' AND s.vec IS NOT NULL",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| row.get(0))
+        .map_err(|error| error.to_string())?;
+    rows.collect::<Result<_, _>>()
+        .map_err(|error| error.to_string())
+}
+
+/// Lets go of what a picture looked like, so the next sync reads it again.
+pub fn forget_picture(conn: &Connection, path: &str) -> Result<(), String> {
+    conn.execute(
+        "UPDATE segments SET vec = NULL WHERE kind = 'image'
+         AND file = (SELECT id FROM files WHERE path = ?1)",
+        [path],
+    )
+    .map(|_| ())
+    .map_err(|error| error.to_string())
+}
+
 pub fn counts(conn: &Connection) -> (usize, usize) {
     let files = conn
         .query_row("SELECT COUNT(*) FROM files", [], |row| row.get::<_, i64>(0))

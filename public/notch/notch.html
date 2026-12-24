@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Samlu Notch</title>
+    <link rel="stylesheet" href="../presence.css" />
+    <link rel="stylesheet" href="./notch.css" />
+  </head>
+  <body>
+    <!-- One black shape that starts as the camera housing and grows out of
+         it: wings while something runs, a drop when something finishes, the
+         whole list on hover. -->
+    <main class="stage" id="stage" data-showing="none" data-attached="true">
+      <div class="shell" id="shell">
+        <div class="clip">
+          <div class="wings" id="wings" aria-hidden="true">
+            <span class="wing" id="wing-who"></span>
+            <span class="wing" id="wing-what"></span>
+          </div>
+
+          <p class="moment" id="moment" role="status"></p>
+          <i class="sweep" aria-hidden="true"></i>
+
+          <section class="panel" id="panel" aria-label="Running AI sessions">
+            <header>
+              <h1>AI sessions</h1>
+              <p id="tally"></p>
+            </header>
+            <ul id="list"></ul>
+            <p class="nothing" id="nothing" hidden>
+              <strong>Nothing running</strong>
+              <span>Claude Code, Codex and terminal agents appear here.</span>
+            </p>
+            <p class="note" id="note" role="status" hidden></p>
+          </section>
+        </div>
+      </div>
+    </main>
+    <script src="../platform.js"></script>
+    <script src="../samlu-icons.js"></script>
+    <script src="./notch.js"></script>
+  </body>
+</html>

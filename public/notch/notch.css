@@ -1,0 +1,613 @@
+/* The notch surface. It is part of the camera housing, so it is pure black in
+ * every appearance: any other colour would show where the hardware ends. */
+:root {
+  color-scheme: dark;
+  --black: #000;
+  --ink: #f6f3e8;
+  --ink-secondary: #a9a392;
+  --ink-muted: #89826e;
+  --hairline: rgba(255, 250, 230, 0.11);
+  --hover: rgba(255, 250, 230, 0.085);
+  --brand: #f1d326;
+  --wait: #f5b567;
+  --wait-soft: rgba(245, 181, 103, 0.16);
+  --done: #8fd3a8;
+  --done-soft: rgba(143, 211, 168, 0.14);
+  --neck: 38px;
+  --notch: 200px;
+  --panel: 404px;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A spring with one small overshoot, where supported. */
+  --spring: var(--out);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.0274, 0.0989, 0.1944, 0.3034, 0.4168, 0.5309, 0.6338, 0.726, 0.8082, 0.8749, 0.929, 0.9714, 1.0041, 1.0164, 1.0211, 1.0218, 1.0202, 1.017, 1.0131, 1.009, 1.005, 1.002, 1);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+  font: 13px/1.35 var(--samlu-font);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------------- shape */
+
+.stage {
+  position: relative;
+  height: 100%;
+}
+
+/* Its size is set by the script; everything else here only follows it. */
+.shell {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--notch);
+  height: var(--neck);
+  transform: translateX(-50%);
+  transition:
+    width 440ms var(--spring),
+    height 440ms var(--spring);
+}
+
+/* Going back is quicker, and never bounces into the housing. */
+.stage[data-shrinking="true"] .shell,
+.stage[data-shrinking="true"] .clip {
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.1, 1);
+}
+
+.clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 0 0 11px 11px;
+  background: var(--black);
+  transition: border-radius 440ms var(--out);
+}
+
+[data-showing="moment"] .clip {
+  border-radius: 0 0 20px 20px;
+}
+
+[data-showing="panel"] .clip {
+  border-radius: 0 0 26px 26px;
+}
+
+/* The shape flares into the top edge the way the housing itself does. */
+[data-attached="true"] .shell::before,
+[data-attached="true"] .shell::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 8px;
+}
+
+[data-attached="true"] .shell::before {
+  right: 100%;
+  background: radial-gradient(circle at 0 100%, transparent 7.5px, var(--black) 8px);
+}
+
+[data-attached="true"] .shell::after {
+  left: 100%;
+  background: radial-gradient(circle at 100% 100%, transparent 7.5px, var(--black) 8px);
+}
+
+[data-showing="none"] .shell::before,
+[data-showing="none"] .shell::after {
+  opacity: 0;
+}
+
+/* Only what hangs over other windows needs an edge on a dark desktop. */
+[data-showing="panel"] .clip::after,
+[data-showing="moment"] .clip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--hairline);
+  border-top: 0;
+  border-radius: inherit;
+  -webkit-mask-image: linear-gradient(transparent var(--neck), #000 calc(var(--neck) + 24px));
+  mask-image: linear-gradient(transparent var(--neck), #000 calc(var(--neck) + 24px));
+  pointer-events: none;
+}
+
+/* Off the housing (another app holds it, or there is none) it is a card. */
+[data-attached="false"] .clip {
+  border-radius: 24px;
+}
+
+[data-attached="false"] .clip::after {
+  border-top: 1px solid var(--hairline) !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+[data-attached="false"] .shell {
+  transform-origin: 50% 0;
+  transition:
+    opacity 150ms ease-out,
+    transform 320ms var(--out),
+    height 300ms var(--out);
+}
+
+[data-attached="false"][data-showing="none"] .shell {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-8px) scale(0.96);
+}
+
+/* ------------------------------------------------------------------- wings */
+
+.wings {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  height: var(--neck);
+  opacity: 0;
+  transition: opacity 110ms ease-out;
+}
+
+[data-showing="ears"] .wings,
+[data-showing="moment"] .wings {
+  opacity: 1;
+  transition: opacity 200ms ease-out 110ms;
+}
+
+[data-attached="false"][data-showing="moment"] .wings {
+  height: 100%;
+}
+
+.wing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+.wing .agent-logo {
+  width: 18px;
+  height: 18px;
+}
+
+/* Two agents at once: the second tucks behind the first. */
+.wing .agent-logo + .agent-logo {
+  margin-left: -12px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--black);
+}
+
+.sign {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--brand);
+  font: 600 12px/1 var(--samlu-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.sign[data-sign="waiting"] {
+  color: var(--wait);
+}
+
+.sign[data-sign="done"] {
+  color: var(--done);
+}
+
+.sign svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+}
+
+.sign .dot {
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+}
+
+/* Four small squares passing the light round: something is working. */
+.work {
+  display: grid;
+  flex: none;
+  grid-template-columns: 4px 4px;
+  gap: 2px;
+  color: var(--brand);
+}
+
+.work i {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  opacity: 0.28;
+}
+
+.work i:first-child {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ moment */
+
+.moment {
+  position: absolute;
+  top: calc(var(--neck) - 3px);
+  left: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  width: max-content;
+  max-width: 400px;
+  padding: 0 20px;
+  line-height: 30px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 110ms ease-out,
+    transform 200ms ease-out;
+}
+
+[data-showing="moment"] .moment {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition:
+    opacity 220ms ease-out 170ms,
+    transform 380ms var(--out) 170ms;
+}
+
+.moment strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.moment span {
+  flex: none;
+  color: var(--done);
+  font-size: 12px;
+}
+
+/* A card without a housing puts the words between its two wings. */
+[data-attached="false"] .moment {
+  top: 7px;
+  max-width: 330px;
+}
+
+.sweep {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 55%;
+  height: 26px;
+  background: radial-gradient(60% 100% at 50% 100%, rgba(143, 211, 168, 0.5), transparent);
+  opacity: 0;
+}
+
+/* ------------------------------------------------------------------- panel */
+
+.panel {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--panel);
+  padding-bottom: 9px;
+  transform: translateX(-50%);
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 100ms ease-out,
+    visibility 0s 100ms;
+}
+
+[data-showing="panel"] .panel {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 140ms ease-out 60ms;
+}
+
+/* The heading sits in the menu bar's row, one half on each side of the
+ * camera, so the list starts right under it. */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--strip, var(--neck));
+  padding: 0 18px;
+}
+
+h1 {
+  font: 600 12.5px/1 var(--samlu-display);
+}
+
+#tally {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#tally[data-sign="waiting"] {
+  color: var(--wait);
+}
+
+#tally[data-sign="working"] {
+  color: var(--brand);
+}
+
+ul {
+  max-height: 352px;
+  padding: 5px 8px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+ul::-webkit-scrollbar {
+  display: none;
+}
+
+/* More below: the last row fades instead of being cut. */
+ul[data-more="true"] {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 34px), transparent);
+}
+
+.session {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 50px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.session:hover,
+.session.pointed {
+  background: var(--hover);
+}
+
+.session:active {
+  background: rgba(255, 250, 230, 0.13);
+}
+
+.session:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+.agent-logo.plain {
+  background: #1d1b14;
+  color: var(--ink-secondary);
+}
+
+.words {
+  display: grid;
+  min-width: 0;
+}
+
+.what,
+.where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.what {
+  font-weight: 500;
+}
+
+.where {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.state svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+}
+
+[data-state="working"] .state {
+  color: var(--brand);
+}
+
+[data-state="waiting"] .state,
+[data-state="done"] .state {
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--wait-soft);
+  color: var(--wait);
+  font-weight: 600;
+}
+
+[data-state="done"] .state {
+  gap: 5px;
+  background: var(--done-soft);
+  color: var(--done);
+}
+
+/* Resting sessions are there to be found, not to be read: one quiet line. */
+.session[data-state="idle"] {
+  min-height: 32px;
+  padding-block: 4px;
+  border-radius: 11px;
+}
+
+[data-state="idle"] .agent-logo {
+  width: 18px;
+  height: 18px;
+  margin-inline: 5px;
+  opacity: 0.75;
+}
+
+[data-state="idle"] .words {
+  grid-template-columns: fit-content(70%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+}
+
+[data-state="idle"] .what {
+  color: #c9c3b1;
+  font-weight: 400;
+}
+
+li.rest {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 250, 230, 0.075);
+}
+
+.nothing {
+  display: grid;
+  gap: 2px;
+  padding: 6px 19px 10px;
+}
+
+.nothing strong {
+  font-weight: 500;
+}
+
+.nothing span,
+.note {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.note {
+  padding: 6px 19px 3px;
+  color: var(--wait);
+}
+
+/* ------------------------------------------------------------------ motion */
+
+/* On opacity alone, so it costs next to nothing while it runs all day. */
+@keyframes pass {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+  25% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.28;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 12;
+  }
+}
+
+@keyframes sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-60%);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(150%);
+  }
+}
+
+@keyframes nod {
+  0% {
+    transform: scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .work i {
+    animation: pass 1.8s linear infinite;
+  }
+
+  .work i:nth-child(2) {
+    animation-delay: -1.35s;
+  }
+
+  .work i:nth-child(4) {
+    animation-delay: -0.9s;
+  }
+
+  .work i:nth-child(3) {
+    animation-delay: -0.45s;
+  }
+
+  [data-showing="none"] .work i {
+    animation: none;
+  }
+
+  [data-showing="moment"] .sweep {
+    animation: sweep 1.15s ease-in-out 260ms both;
+  }
+
+  [data-showing="moment"] .wing .agent-logo {
+    animation: nod 460ms var(--spring) 90ms backwards;
+  }
+
+  [data-showing="moment"] .sign[data-sign="done"] path {
+    stroke-dasharray: 12;
+    animation: draw 340ms ease-out 260ms backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell,
+  .clip,
+  .moment,
+  [data-showing="moment"] .moment {
+    transition: opacity 120ms linear !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --ink-muted: #c4bda8;
+    --hairline: rgba(255, 250, 230, 0.4);
+  }
+}

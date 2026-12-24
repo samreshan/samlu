@@ -57,7 +57,7 @@ function toast(message, error = false) {
   toastTimer = setTimeout(() => element.classList.remove("show"), error ? 4200 : 2600);
 }
 
-const CHECK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
+const CHECK_SVG = window.SAMLU_ICONS.svg("check");
 
 /** A small "Saved" beside a group's title: the check draws itself, then the
  * whole thing fades once it has been seen. */
@@ -584,6 +584,7 @@ function soundSelectOptions(select, current) {
 
 function renderAgentAlerts() {
   if (!agentAlerts) return;
+  byId("agent-show-notch").checked = agentAlerts.showNotch !== false;
   byId("agent-sounds-enabled").checked = Boolean(agentAlerts.soundsEnabled);
   byId("agent-sound-volume").value = agentAlerts.volume;
   Object.entries(SOUND_KEYS).forEach(([key, field]) => soundSelectOptions(byId(`agent-sound-${key}`), agentAlerts[field]));
@@ -596,6 +597,7 @@ function renderAgentAlerts() {
 function readAgentAlerts() {
   return {
     ...agentAlerts,
+    showNotch: byId("agent-show-notch").checked,
     soundsEnabled: byId("agent-sounds-enabled").checked,
     volume: Number(byId("agent-sound-volume").value),
     soundNeedsInput: byId("agent-sound-needs-input").value,
@@ -679,22 +681,23 @@ function renderSessions(items) {
     row.className = "row session-item";
     row.dataset.agent = item.agent;
     row.dataset.sessionId = item.sessionId;
-    const dot = document.createElement("span");
-    dot.className = `status-dot ${item.state}`;
-    dot.setAttribute("aria-hidden", "true");
     const text = document.createElement("span");
     text.className = "row-text";
     const title = document.createElement("span");
     title.className = "row-label";
-    title.textContent = [item.agentLabel, item.projectLabel].filter(Boolean).join(" — ");
+    title.textContent = item.name || item.projectLabel || item.agentLabel;
     const detail = document.createElement("span");
-    detail.className = "row-detail";
-    detail.textContent = `${SESSION_STATE_LABEL[item.state] || item.state} · ${timeAgo(item.lastEventAt)}`;
+    detail.className = "row-detail session-detail";
+    const dot = document.createElement("span");
+    dot.className = `status-dot ${item.state}`;
+    dot.setAttribute("aria-hidden", "true");
+    const about = [SESSION_STATE_LABEL[item.state] || item.state, item.agentLabel, item.name && item.projectLabel, timeAgo(item.lastEventAt)];
+    detail.append(dot, about.filter(Boolean).join(" · "));
     text.append(title, detail);
     const view = document.createElement("span");
     view.className = "activity-time";
     view.textContent = "View";
-    row.append(dot, text, view);
+    row.append(window.SAMLU_ICONS.agent(item.agent), text, view);
     list.append(row);
   });
 }
@@ -724,9 +727,6 @@ function renderActivity(items) {
   items.slice(0, 20).forEach((item) => {
     const row = document.createElement("div");
     row.className = "row activity-item";
-    const dot = document.createElement("span");
-    dot.className = `status-dot ${item.kind_label === "needs your input" ? "warn" : "good"}`;
-    dot.setAttribute("aria-hidden", "true");
     const text = document.createElement("span");
     text.className = "row-text";
     const title = document.createElement("span");
@@ -745,7 +745,7 @@ function renderActivity(items) {
     time.className = "activity-time";
     time.dateTime = item.timestamp;
     time.textContent = activityTime.format(new Date(item.timestamp));
-    row.append(dot, text, time);
+    row.append(window.SAMLU_ICONS.agent(item.agent), text, time);
     list.append(row);
   });
 }
@@ -1724,19 +1724,14 @@ const TERMINAL_NAMES = { warp: "Warp", ghostty: "Ghostty", iterm: "iTerm", termi
 // The App pop-up's last entry. A colon never appears in a bundle id.
 const CHOOSE_APP = ":choose";
 
-const PLAY_GLYPH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.6v8.8l7-4.4z"/></svg>';
-
 const ACTION_GLYPHS = {
-  open: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.2h11"/></svg>',
-  reveal:
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.5h5.6c.7 0 1.2.5 1.2 1.2v5.5c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg>',
-  copy_path:
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.2" y="5.2" width="8.3" height="8.3" rx="1.6"/><path d="M10.8 3.4c-.2-.5-.7-.9-1.3-.9H3.9c-.8 0-1.4.6-1.4 1.4v5.6c0 .6.4 1.1.9 1.3"/></svg>',
-  url: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.9 9.1a2.5 2.5 0 0 0 3.6 0l2.1-2.1a2.5 2.5 0 0 0-3.6-3.6l-.8.8M9.1 6.9a2.5 2.5 0 0 0-3.6 0L3.4 9a2.5 2.5 0 0 0 3.6 3.6l.8-.8"/></svg>',
-  terminal:
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.8" width="12" height="10.4" rx="2"/><path d="m5 6.4 2 1.6-2 1.6M8.6 10.1h2.6"/></svg>',
-  task: PLAY_GLYPH,
-  script: PLAY_GLYPH,
+  open: "window",
+  reveal: "projects",
+  copy_path: "copy",
+  url: "link",
+  terminal: "terminal",
+  task: "play",
+  script: "play",
 };
 
 // Every field any kind of action has, so the editor can switch kinds back and
@@ -1880,7 +1875,7 @@ function renderActionList() {
     if (action.id === activeId) button.setAttribute("aria-current", "true");
     const glyph = document.createElement("span");
     glyph.className = "action-glyph";
-    glyph.innerHTML = ACTION_GLYPHS[action.kind] || PLAY_GLYPH;
+    glyph.innerHTML = window.SAMLU_ICONS.svg(ACTION_GLYPHS[action.kind] || "play");
     const text = document.createElement("span");
     text.className = "action-text";
     const subtitle = actionSubtitle(action);
@@ -2439,6 +2434,7 @@ function bindEvents() {
       toast(errorMessage(error), true);
     }
   });
+  byId("agent-show-notch").addEventListener("change", () => queueAgentAlertsSave("notifications-saved"));
   // Agent sounds and approvals
   byId("agent-sounds-enabled").addEventListener("change", () => queueAgentAlertsSave("agent-sounds-saved"));
   byId("agent-sound-volume").addEventListener("change", () => queueAgentAlertsSave("agent-sounds-saved"));

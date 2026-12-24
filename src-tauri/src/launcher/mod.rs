@@ -9,6 +9,7 @@ pub mod config;
 pub mod deep_find;
 pub mod history;
 pub mod icons;
+pub mod pictures;
 pub mod projects;
 pub mod rank;
 pub mod search;

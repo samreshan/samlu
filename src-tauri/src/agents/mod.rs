@@ -4,6 +4,8 @@
 
 pub mod action;
 pub mod approvals;
+pub mod discovery;
+pub mod finish;
 pub mod hub;
 pub mod island_queue;
 pub mod origin;
