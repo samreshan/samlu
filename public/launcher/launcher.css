@@ -41,30 +41,32 @@
 
 /* Written twice like presence.css: the explicit Dark choice, then System. */
 :root[data-theme="dark"] {
-  --panel-bg: rgba(31, 30, 24, 0.985);
-  --panel-edge: rgba(255, 248, 219, 0.11);
+  --panel-bg: #000;
+  --panel-edge: rgba(255, 248, 219, 0.16);
   --panel-highlight: rgba(255, 255, 255, 0.07);
   --panel-shadow:
     0 1px 2px rgba(0, 0, 0, 0.3),
     0 10px 24px -6px rgba(0, 0, 0, 0.45),
     0 24px 48px -12px rgba(0, 0, 0, 0.6);
-  --row-selected: rgba(255, 248, 219, 0.085);
+  --row-selected: rgba(255, 248, 219, 0.115);
   --tile-bg: rgba(255, 248, 219, 0.07);
+  --paper: 0.86;
   --bar-bg: rgba(255, 248, 219, 0.025);
   --key-bg: rgba(255, 248, 219, 0.085);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --panel-bg: rgba(31, 30, 24, 0.985);
-    --panel-edge: rgba(255, 248, 219, 0.11);
+    --panel-bg: #000;
+    --panel-edge: rgba(255, 248, 219, 0.16);
     --panel-highlight: rgba(255, 255, 255, 0.07);
     --panel-shadow:
       0 1px 2px rgba(0, 0, 0, 0.3),
       0 10px 24px -6px rgba(0, 0, 0, 0.45),
       0 24px 48px -12px rgba(0, 0, 0, 0.6);
-    --row-selected: rgba(255, 248, 219, 0.085);
+    --row-selected: rgba(255, 248, 219, 0.115);
     --tile-bg: rgba(255, 248, 219, 0.07);
+    --paper: 0.86;
     --bar-bg: rgba(255, 248, 219, 0.025);
     --key-bg: rgba(255, 248, 219, 0.085);
   }
@@ -331,13 +333,124 @@ body {
 }
 
 .result-tile svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+}
+
+/* A found picture is its own icon, cropped to fill the tile. */
+.result-tile.picture {
+  width: 34px;
+  height: 34px;
+  /* Larger than the other tiles, without moving the title. */
+  margin: 0 -4px;
+  overflow: hidden;
+}
+
+.result-tile.picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.result-tile.page img {
+  object-position: 50% 0;
+}
+
+/* White paper glares on a black panel. */
+.result-tile.page img,
+.preview-frame img.page {
+  filter: brightness(var(--paper, 1));
+}
+
+.body[data-preview="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 226px;
+  align-items: start;
+}
+
+/* The word "Picture" would only repeat what is beside it. */
+.body[data-preview="true"] .result-kind {
+  display: none;
+}
+
+.preview {
+  position: sticky;
+  top: 0;
+  padding: 10px 12px 12px 6px;
+}
+
+.preview-frame {
+  display: grid;
+  place-items: center;
+  height: 208px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--tile-bg);
+}
+
+.preview-frame:has(img) {
+  background: none;
+}
+
+.preview-frame img {
+  display: block;
+  border-radius: 10px;
+  max-width: 100%;
+  max-height: 208px;
+  object-fit: contain;
+}
+
+.preview-blank svg {
+  display: block;
+  width: 40px;
+  height: 40px;
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.2;
+}
+
+.preview p {
+  margin: 0;
+  padding: 0 2px;
+}
+
+.preview .preview-name {
+  margin-top: 9px;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview mark {
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Three lines are kept free, so the panel stays still from row to row. */
+.preview .preview-about {
+  display: -webkit-box;
+  height: 49px;
+  margin-top: 2px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.result .agent-logo {
+  width: 26px;
+  height: 26px;
 }
 
 .result-tile.glyph {

@@ -40,6 +40,9 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use super::search::LauncherResult;
 
+/// Pictures larger than this are neither read nor shown.
+pub const MAX_PICTURE_BYTES: u64 = rules::MAX_DOCUMENT_BYTES;
+
 pub const STATUS_EVENT: &str = "deep-find://status";
 pub const DOWNLOAD_EVENT: &str = "deep-find://download";
 /// The model's memory is given back after this long unused (the large

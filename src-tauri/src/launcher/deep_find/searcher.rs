@@ -15,6 +15,18 @@ use std::collections::{HashMap, HashSet};
 
 /// How far above the query's average a passage must score to count.
 pub const Z_GATE: f64 = 2.0;
+/// How far above other pictures a picture must score to count. Pictures are
+/// judged among pictures: next to text, every picture looks a little like
+/// every description, and hundreds would pass.
+const PICTURE_GATE: f64 = 2.2;
+/// So close to the description that it counts whatever the others score.
+const PICTURE_SURE: f32 = 0.70;
+/// How EmbeddingGemma 2 scores pictures that have nothing to do with a query,
+/// and how many pictures' worth of say that has. A handful of pictures can't
+/// tell what an ordinary score is; a few hundred can.
+const PICTURE_MEAN: f64 = 0.574;
+const PICTURE_DEVIATION: f64 = 0.033;
+const PICTURE_PRIOR: f64 = 40.0;
 /// How much finding the query's words counts against meaning.
 const WORD_WEIGHT: f64 = 2.0;
 /// Results scoring under this share of the top one are "weaker matches".
@@ -106,6 +118,29 @@ fn standardized(scores: &[f32]) -> Vec<f64> {
         .collect()
 }
 
+/// The similarity from which a picture counts as a match for this query.
+fn picture_floor(cosine: &[f32], image: &[bool]) -> f32 {
+    let scores: Vec<f64> = cosine
+        .iter()
+        .zip(image)
+        .filter(|(_, &image)| image)
+        .map(|(&score, _)| f64::from(score))
+        .collect();
+    let count = scores.len() as f64;
+    let mean = scores.iter().sum::<f64>() / count.max(1.0);
+    let variance = scores
+        .iter()
+        .map(|score| (score - mean).powi(2))
+        .sum::<f64>()
+        / count.max(1.0);
+    let blend = |seen: f64, expected: f64| {
+        (seen * count + expected * PICTURE_PRIOR) / (count + PICTURE_PRIOR)
+    };
+    let floor =
+        blend(mean, PICTURE_MEAN) + PICTURE_GATE * blend(variance.sqrt(), PICTURE_DEVIATION);
+    PICTURE_SURE.min(floor as f32)
+}
+
 pub struct Hit {
     pub path: String,
     pub kind: String,
@@ -166,13 +201,18 @@ pub fn search(
     {
         let cosine = vectors.scores(query_vector);
         let z = standardized(&cosine);
+        let stands_out = picture_floor(&cosine, &vectors.image);
         for (row, &value) in z.iter().enumerate() {
-            // In a small collection even a perfect match cannot reach two
-            // standard deviations. Give confident visual matches a cosine floor.
-            let value = if vectors.image[row] && cosine[row] >= 0.62 {
-                value.max(Z_GATE + f64::from(cosine[row] - 0.62) * 8.0)
-            } else {
+            // Order stays on the one scale all passages share; only whether
+            // a picture counts at all is decided among pictures.
+            let value = if !vectors.image[row] {
                 value
+            } else if cosine[row] >= stands_out {
+                // In a small collection even a perfect match can't stand two
+                // deviations out, so better pictures still go first.
+                value.max(Z_GATE + f64::from(cosine[row] - stands_out).max(0.0))
+            } else {
+                continue;
             };
             let file = vectors.file[row];
             if best.get(&file).is_none_or(|&(top, _)| value > top) {
@@ -507,6 +547,73 @@ mod tests {
         .unwrap();
         assert_eq!(found.hits[0].path, "/d/IMG_001.JPG");
         assert!(found.hits[0].snippet.is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Scores as EmbeddingGemma 2 gives them: everything lands between 0.5
+    /// and 0.8, and pictures sit a little closer to any words than text does.
+    #[test]
+    fn only_pictures_that_stand_out_among_pictures_count() {
+        let dir = std::env::temp_dir().join(format!("samlu-gate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let conn = store::open(&dir).unwrap();
+        let at = |cosine: f32| {
+            vec![NewSegment {
+                text: String::new(),
+                loc: None,
+                vec: Some(embed::quantize(&[cosine, (1.0 - cosine * cosine).sqrt()])),
+            }]
+        };
+        for n in 0..200 {
+            // Spread evenly, 0.54 to 0.64: near enough to pass a fixed line.
+            let cosine = 0.54 + 0.0005 * n as f32;
+            store::put_file(
+                &conn,
+                &format!("/p/{n}.heic"),
+                "image",
+                1.0,
+                1,
+                "p",
+                &at(cosine),
+                None,
+            )
+            .unwrap();
+            store::put_file(
+                &conn,
+                &format!("/d/{n}.txt"),
+                "doc",
+                1.0,
+                1,
+                "d",
+                &at(cosine - 0.04),
+                None,
+            )
+            .unwrap();
+        }
+        let query = [1.0, 0.0];
+        let paths = |conn: &Connection| -> Vec<String> {
+            let vectors = Vectors::load(conn).unwrap();
+            search(conn, &vectors, "penguin", Some(&query), false, None, 24)
+                .unwrap()
+                .hits
+                .into_iter()
+                .map(|hit| hit.path)
+                .collect()
+        };
+        assert!(paths(&conn).is_empty(), "nothing here is a penguin");
+        store::put_file(
+            &conn,
+            "/p/penguin.heic",
+            "image",
+            1.0,
+            1,
+            "x",
+            &at(0.74),
+            None,
+        )
+        .unwrap();
+        assert_eq!(paths(&conn), ["/p/penguin.heic"]);
+        drop(conn);
         let _ = std::fs::remove_dir_all(dir);
     }
 

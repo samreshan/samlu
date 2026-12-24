@@ -167,6 +167,9 @@ impl Indexer {
         for root in &config.roots {
             collect(Path::new(root), true, config, &mut found);
         }
+        if config.model == embed::Choice::Large && self.service.is_downloaded(config.model) {
+            reread_turned_pictures(conn)?;
+        }
         let known: HashMap<String, (f64, u64)> = store::known_files(
             conn,
             config.model == embed::Choice::Large && self.service.is_downloaded(config.model),
@@ -408,6 +411,25 @@ impl Indexer {
     }
 }
 
+/// Pictures used to reach the model as stored, so a photo taken with the
+/// phone on its side was understood lying down. Once per index, those are
+/// read again; upright ones keep what they have.
+fn reread_turned_pictures(conn: &mut Connection) -> Result<(), String> {
+    if store::meta(conn, "pictures")?.as_deref() == Some("upright") {
+        return Ok(());
+    }
+    let turned: Vec<String> = store::pictures(conn)?
+        .into_iter()
+        .filter(|path| crate::launcher::pictures::is_turned(Path::new(path)))
+        .collect();
+    let tx = conn.transaction().map_err(|error| error.to_string())?;
+    for path in &turned {
+        store::forget_picture(&tx, path)?;
+    }
+    store::set_meta(&tx, "pictures", "upright")?;
+    tx.commit().map_err(|error| error.to_string())
+}
+
 fn file_segments(
     model: Option<&Engine>,
     path: &Path,
@@ -598,6 +620,78 @@ mod tests {
                 found.hits.first().map(|hit| Path::new(&hit.path)),
                 Some(dir.join(name).as_path())
             );
+        }
+        drop(conn);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The photos macOS ships, as HEIC, found by describing them. Needs
+    /// SAMLU_GEMMA_ROOT, as above.
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore]
+    fn real_model_finds_real_photos() {
+        use super::super::{gemma, searcher};
+        let root = PathBuf::from(std::env::var_os("SAMLU_GEMMA_ROOT").unwrap());
+        let model = Engine::Large(Arc::new(gemma::Server::start(&root).unwrap()));
+        let dir = std::env::temp_dir().join(format!("samlu-photo-test-{}", std::process::id()));
+        let conn = store::open(&dir).unwrap();
+        let photos = Path::new("/System/Library/Templates/Data/Library/User Pictures");
+        let mut count = 0;
+        for entry in walkdir::WalkDir::new(photos)
+            .into_iter()
+            .filter_map(Result::ok)
+        {
+            let Some(kind) = rules::classify(entry.path(), false) else {
+                continue;
+            };
+            let size = entry.metadata().unwrap().len();
+            let segments = file_segments(Some(&model), entry.path(), kind, size).unwrap();
+            count += 1;
+            // Named by number, so only what they show can find them.
+            store::put_file(
+                &conn,
+                &entry.path().to_string_lossy(),
+                kind.as_str(),
+                1.0,
+                size,
+                &format!("img {count}"),
+                &segments,
+                None,
+            )
+            .unwrap();
+        }
+        assert!(count >= 40, "{count} photos");
+        let vectors = searcher::Vectors::load(&conn).unwrap();
+        let find = |query: &str| -> Vec<String> {
+            let vector = model.embed_query(query).unwrap();
+            searcher::search(&conn, &vectors, query, Some(&vector), false, None, 24)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| {
+                    let stem = Path::new(&hit.path).file_stem().unwrap();
+                    stem.to_string_lossy().to_string()
+                })
+                .collect()
+        };
+        for (query, photo) in [
+            ("a bird that can't fly standing on ice", "Penguin"),
+            ("a round record playing music", "Turntable"),
+            ("black and white stripes on an animal", "Zebra"),
+            ("bolts of light in a stormy sky", "Lightning"),
+            ("a wooden instrument played with a bow", "Violin"),
+            ("bird's nest with eggs", "Nest"),
+            ("our planet seen from space", "Earth"),
+        ] {
+            let found = find(query);
+            println!("{query}: {found:?}");
+            assert_eq!(found.first().map(String::as_str), Some(photo), "{query}");
+        }
+        for query in ["quarterly tax return", "router password"] {
+            let found = find(query);
+            println!("{query}: {found:?}");
+            assert!(found.len() <= 1, "{query} found {found:?}");
         }
         drop(conn);
         std::fs::remove_dir_all(dir).unwrap();

@@ -13,10 +13,8 @@
   const VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
   const INDEX = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "selectedIndex");
   // Up-and-down chevrons, as on a standard macOS pop-up button.
-  const CHEVRON =
-    '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 4.6 6 2.4l2.4 2.2M3.6 7.4 6 9.6l2.4-2.2"/></svg>';
-  const CHECK =
-    '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
+  const CHEVRON = window.SAMLU_ICONS.svg("choose");
+  const CHECK = window.SAMLU_ICONS.svg("check");
 
   let uid = 0;
   let openControl = null;

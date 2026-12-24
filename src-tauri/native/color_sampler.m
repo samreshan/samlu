@@ -5,6 +5,9 @@
 typedef void (*SamluColorCallback)(const char *);
 static NSColorSampler *samluSampler;
 
+/// See notch.m: how far down another notch app reaches, or 0.
+double samlu_notch_neighbor_depth(NSScreen *screen);
+
 /// Every Space, including other apps' full screen Spaces. The flags alone are
 /// not enough there: macOS only admits a window that cannot activate its app,
 /// so the overlays are nonactivating panels (samlu_begin_overlay_window).
@@ -287,7 +290,8 @@ void samlu_set_overlay_frame(
 }
 
 /// Hangs an overlay from the top centre of the active display, keeping its
-/// current size. Used by the Samlu Island.
+/// current size. Used by the Samlu Island. While another app owns the camera
+/// housing the overlay sits just below that app instead of over it.
 void samlu_center_overlay_at_top(void *windowPointer) {
   if (windowPointer == NULL) {
     return;
@@ -301,7 +305,9 @@ void samlu_center_overlay_at_top(void *windowPointer) {
     NSRect frame = window.frame;
     NSRect bounds = screen.frame;
     frame.origin.x = NSMidX(bounds) - NSWidth(frame) / 2.0;
-    frame.origin.y = NSMaxY(bounds) - NSHeight(frame);
+    double depth = samlu_notch_neighbor_depth(screen);
+    CGFloat top = NSMaxY(bounds) - (depth > 0.0 ? depth + 2.0 : 0.0);
+    frame.origin.y = top - NSHeight(frame);
     [window setFrame:frame display:YES animate:NO];
   });
 }
@@ -341,6 +347,7 @@ void samlu_pick_color(SamluColorCallback callback) {
 /// Whether the display under the pointer actually has a camera housing. The
 /// Island hangs its bridge graphic off a real notch; on an external monitor
 /// that graphic would just be an unexplained black tab, so it is not drawn.
+/// Nor is it while another app owns the housing and the Island floats below.
 bool samlu_active_display_has_notch(void) {
   __block BOOL notched = NO;
   void (^probe)(void) = ^{
@@ -349,7 +356,7 @@ bool samlu_active_display_has_notch(void) {
       return;
     }
     if (@available(macOS 12.0, *)) {
-      notched = screen.safeAreaInsets.top > 0.0;
+      notched = screen.safeAreaInsets.top > 0.0 && samlu_notch_neighbor_depth(screen) <= 0.0;
     }
   };
   if ([NSThread isMainThread]) {

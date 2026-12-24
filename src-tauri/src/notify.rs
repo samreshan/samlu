@@ -14,7 +14,7 @@ use std::time::Duration;
 use tauri::{utils::config::Color, AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_notification::NotificationExt;
 
-const ISLAND_LABEL: &str = "agent-island";
+pub const ISLAND_LABEL: &str = "agent-island";
 const ISLAND_WIDTH: f64 = 420.0;
 /// Plain notices keep the original height; a queue of cards needs room for
 /// the action line and its buttons.
@@ -25,6 +25,8 @@ const ISLAND_QUEUE_HEIGHT: f64 = 184.0;
 #[serde(rename_all = "camelCase")]
 struct IslandPayload {
     kind: &'static str,
+    /// Whose logo to show, e.g. `claude-code`.
+    agent_id: String,
     agent: String,
     title: String,
     project: String,
@@ -175,20 +177,37 @@ fn show(app: &AppHandle, event: &AgentEvent, include_summary: bool, delivery: &s
     };
 
     let hub = app.state::<Arc<AgentHub>>();
-    hub.play(
-        app,
-        match event.kind {
-            AgentEventKind::NeedsInput => SoundKind::NeedsInput,
-            AgentEventKind::Completed => SoundKind::Completed,
-            AgentEventKind::TurnFinished => SoundKind::TurnFinished,
-        },
-    );
+    // The notch rings and shows finished work itself, often before the agent
+    // reports it; what it told is not told again here.
+    let in_the_notch = crate::notch::celebrates(app)
+        && match event.kind {
+            AgentEventKind::NeedsInput => false,
+            AgentEventKind::Completed => {
+                crate::notch::finished(app, &event.agent, &event.session_id, &project);
+                true
+            }
+            AgentEventKind::TurnFinished => {
+                let debounce = app.state::<Arc<AppConfig>>().preferences().debounce_secs;
+                let recent = Duration::from_secs(debounce + 10);
+                crate::notch::told(app, &event.agent, &event.session_id, recent)
+            }
+        };
+    if !in_the_notch {
+        hub.play(
+            app,
+            match event.kind {
+                AgentEventKind::NeedsInput => SoundKind::NeedsInput,
+                AgentEventKind::Completed => SoundKind::Completed,
+                AgentEventKind::TurnFinished => SoundKind::TurnFinished,
+            },
+        );
+    }
     if let Err(err) = app.notification().builder().title(title).body(&body).show() {
         log::error!("failed to show agent notification: {err}");
     }
     // Notification Center always keeps the record; delivery only decides which
     // extra on-screen presentation runs alongside it.
-    if delivery != crate::settings::DELIVERY_ISLAND {
+    if delivery != crate::settings::DELIVERY_ISLAND || in_the_notch {
         return;
     }
     if event.kind == AgentEventKind::NeedsInput {
@@ -238,6 +257,7 @@ pub fn present_queue(app: &AppHandle, queue: QueueSnapshot) -> Result<(), String
                 app,
                 IslandPayload {
                     kind: "dismiss",
+                    agent_id: String::new(),
                     agent: String::new(),
                     title: String::new(),
                     project: String::new(),
@@ -253,10 +273,12 @@ pub fn present_queue(app: &AppHandle, queue: QueueSnapshot) -> Result<(), String
         return Ok(());
     };
     let window = ensure_island(app)?;
+    crate::notch::step_aside(app);
     fit_height(app, &window, true);
     crate::platform::center_overlay_at_top(&window);
     let payload = IslandPayload {
         kind: "needs_input",
+        agent_id: front.agent.clone(),
         agent: front.agent_label.clone(),
         title: front.title.clone(),
         project: front.project.clone(),
@@ -290,6 +312,7 @@ fn show_island_update(app: &AppHandle, event: &AgentEvent, summary: String) {
             return;
         }
     };
+    crate::notch::step_aside(app);
     fit_height(app, &window, false);
     // Follows the display you are working on, not the one under the pointer.
     crate::platform::center_overlay_at_top(&window);
@@ -305,6 +328,7 @@ fn show_island_update(app: &AppHandle, event: &AgentEvent, summary: String) {
     };
     let payload = IslandPayload {
         kind,
+        agent_id: event.agent.clone(),
         agent: event.agent_label(),
         title: title.to_string(),
         project: event.project_label(),
@@ -352,6 +376,7 @@ pub fn agent_island_dismiss(app: AppHandle, seq: Option<u64>) {
         let _ = window.hide();
     }
     hub.island_hidden(&app);
+    crate::notch::refresh(&app);
 }
 
 /// A hide is stale only when content newer than what the island rendered

@@ -20,7 +20,7 @@ const MAX_RECENT: usize = 6;
 const RAW_SCAN_LIMIT: usize = 60;
 const ALLOWED_FILE_EXTENSIONS: &[&str] = &[
     "rs", "swift", "ts", "tsx", "js", "jsx", "py", "go", "md", "json", "toml", "yaml", "yml",
-    "pdf", "png", "jpeg", "jpg", "webp", "fig", "psd", "ai",
+    "pdf", "png", "jpeg", "jpg", "webp", "heic", "avif", "tiff", "tif", "gif", "fig", "psd", "ai",
 ];
 /// Folders whose files are never what someone means to open by name.
 #[cfg(not(windows))]

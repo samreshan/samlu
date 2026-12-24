@@ -54,6 +54,8 @@ pub struct AgentAlertSettings {
     pub approve_shortcut: String,
     pub deny_shortcut: String,
     pub reminder_mins: u64,
+    /// Running sessions on hover at the notch, and the ears beside it.
+    pub show_notch: bool,
 }
 
 impl Default for AgentAlertSettings {
@@ -78,6 +80,7 @@ impl Default for AgentAlertSettings {
             approve_shortcut: approve.to_string(),
             deny_shortcut: deny.to_string(),
             reminder_mins: 3,
+            show_notch: true,
         }
     }
 }
@@ -464,6 +467,7 @@ pub fn set_agent_alert_settings(
     let _ = app.emit("agents://alerts-changed", stored.clone());
     // New chords take effect at once if an approval is on screen.
     crate::agents::hub::resync_shortcuts(&app);
+    crate::notch::refresh(&app);
     stored
 }
 

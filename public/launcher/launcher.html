@@ -48,6 +48,12 @@
         <p id="notice" class="notice" role="status"></p>
         <div class="body" id="body">
           <ul id="results" class="results" role="listbox" aria-label="Results"></ul>
+          <!-- While describing pictures: the selected one, large. -->
+          <aside id="preview" class="preview" aria-hidden="true" hidden>
+            <div class="preview-frame" id="preview-frame"></div>
+            <p class="preview-name" id="preview-name"></p>
+            <p class="preview-about" id="preview-about"></p>
+          </aside>
           <section id="task" class="task" aria-label="Task" hidden>
             <div class="task-head">
               <span id="task-status" class="task-status" aria-live="polite"></span>
@@ -71,6 +77,7 @@
       </div>
     </div>
     <script src="../platform.js"></script>
+    <script src="../samlu-icons.js"></script>
     <script src="./launcher.js?v=5"></script>
   </body>
 </html>

@@ -2,6 +2,7 @@
 //! folders you choose, never keys or password files, never hidden or
 //! developer folders, and code only when code search is on.
 
+use crate::launcher::pictures;
 use std::path::Path;
 
 /// What kind of file a passage came from; stored in the index and used for
@@ -180,7 +181,7 @@ pub fn classify(path: &Path, include_code: bool) -> Option<Kind> {
         .and_then(|ext| ext.to_str())
         .map(str::to_lowercase)
         .unwrap_or_default();
-    if matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp") {
+    if pictures::is_picture(&ext) {
         return Some(Kind::Image);
     }
     if ext == "pdf" {

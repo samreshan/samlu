@@ -88,7 +88,12 @@
   fill: #44390c;
 }
 
-/* The dark palette is written twice on purpose: once for the explicit
+/* Dark is pitch black: on a Liquid Retina display the page then disappears
+ * into the bezel and only what you came for is lit. Surfaces are told apart by
+ * a hairline, not by a lighter fill, and text stops short of white so it does
+ * not glare.
+ *
+ * The dark palette is written twice on purpose: once for the explicit
  * "Dark" preference and once for "System". Plain CSS cannot alias a
  * declaration block across a media query, and there is no build step here,
  * so the two lists below MUST be edited together. The only token that is
@@ -96,17 +101,17 @@
  * same value in both themes. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #15140f;
-  --canvas-deep: #0e0d0a;
-  --surface: rgba(37, 35, 26, 0.82);
-  --surface-raised: rgba(43, 41, 31, 0.94);
-  --surface-solid: #28261d;
+  --canvas: #0e0d09;
+  --canvas-deep: #000;
+  --surface: rgba(0, 0, 0, 0.9);
+  --surface-raised: #000;
+  --surface-solid: #000;
   --surface-muted: rgba(255, 248, 219, 0.055);
-  --sidebar: rgba(28, 27, 20, 0.88);
+  --sidebar: #000;
 
-  --ink: #f7f2df;
-  --ink-secondary: #c2baa0;
-  --ink-muted: #918a73;
+  --ink: #ece7d6;
+  --ink-secondary: #b5ae97;
+  --ink-muted: #8f8871;
   --ink-on-accent: #2b2505;
 
   --brand: #f1d326;
@@ -116,8 +121,8 @@
   --brand-faint: rgba(241, 211, 38, 0.085);
   --brand-ink: #f1d326;
 
-  --line: rgba(255, 248, 219, 0.09);
-  --line-strong: rgba(255, 248, 219, 0.16);
+  --line: rgba(255, 248, 219, 0.13);
+  --line-strong: rgba(255, 248, 219, 0.2);
   --line-highlight: rgba(255, 255, 255, 0.09);
 
   --success: #75b38e;
@@ -139,24 +144,24 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #15140f;
-    --canvas-deep: #0e0d0a;
-    --surface: rgba(37, 35, 26, 0.82);
-    --surface-raised: rgba(43, 41, 31, 0.94);
-    --surface-solid: #28261d;
+    --canvas: #0e0d09;
+    --canvas-deep: #000;
+    --surface: rgba(0, 0, 0, 0.9);
+    --surface-raised: #000;
+    --surface-solid: #000;
     --surface-muted: rgba(255, 248, 219, 0.055);
-    --sidebar: rgba(28, 27, 20, 0.88);
-    --ink: #f7f2df;
-    --ink-secondary: #c2baa0;
-    --ink-muted: #918a73;
+    --sidebar: #000;
+    --ink: #ece7d6;
+    --ink-secondary: #b5ae97;
+    --ink-muted: #8f8871;
     --brand: #f1d326;
     --brand-hover: #f6da36;
     --brand-pressed: #d9ba12;
     --brand-soft: rgba(241, 211, 38, 0.17);
     --brand-faint: rgba(241, 211, 38, 0.085);
     --brand-ink: #f1d326;
-    --line: rgba(255, 248, 219, 0.09);
-    --line-strong: rgba(255, 248, 219, 0.16);
+    --line: rgba(255, 248, 219, 0.13);
+    --line-strong: rgba(255, 248, 219, 0.2);
     --line-highlight: rgba(255, 255, 255, 0.09);
     --success: #75b38e;
     --success-soft: rgba(117, 179, 142, 0.13);
@@ -542,4 +547,34 @@ button {
     --surface: var(--surface-solid);
     --sidebar: var(--surface-solid);
   }
+}
+
+/* Whose session or alert something is: the agent's own logo as its maker
+ * ships it, or one of Samlu's icons on a tile for an agent without one. */
+.agent-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+
+.agent-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.agent-logo.plain {
+  border-radius: 25%;
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+}
+
+.agent-logo.plain svg {
+  width: 56%;
+  height: 56%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
 }

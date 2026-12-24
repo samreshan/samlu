@@ -5,9 +5,12 @@
 mod adapters;
 mod agents;
 mod events;
+#[cfg(test)]
+mod icon_set;
 mod launcher;
 mod lifecycle;
 mod modifier_shortcuts;
+mod notch;
 mod notify;
 mod onboarding;
 mod project_actions;
@@ -307,6 +310,10 @@ pub fn run() {
             if let Err(error) = notify::island_init(app.handle()) {
                 log::error!("failed to create Samlu Island: {error}");
             }
+            if let Err(error) = notch::init(app.handle()) {
+                log::error!("failed to create the notch surface: {error}");
+            }
+            agents::hub::start_discovery(app.handle().clone());
 
             let registry = Arc::new(adapters::AdapterRegistry::new());
             match server::start(app.handle().clone(), app_state.clone(), registry) {
@@ -370,6 +377,9 @@ pub fn run() {
             onboarding::onboarding_set_delivery,
             onboarding::onboarding_finish,
             onboarding::onboarding_show,
+            notch::notch_ready,
+            notch::notch_body,
+            notch::notch_open_session,
             notify::agent_island_dismiss,
             notify::agent_island_ready,
             notify::agent_island_open_activity,
@@ -400,6 +410,7 @@ pub fn run() {
             launcher::set_project_settings,
             launcher::reindex_projects,
             launcher::launcher_app_icon,
+            launcher::pictures::launcher_picture,
             launcher::snippets::get_snippets,
             launcher::snippets::save_snippet,
             launcher::snippets::delete_snippet,

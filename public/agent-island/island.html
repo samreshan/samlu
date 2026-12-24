@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark" />
     <title>Samlu Agent Update</title>
     <link rel="stylesheet" href="../presence.css" />
     <link rel="stylesheet" href="./island.css" />
@@ -37,13 +37,12 @@
               <span class="confetti dot"></span><span class="confetti square"></span>
             </div>
             <div class="agent-mark" id="glyph" aria-hidden="true">
-              <svg class="glyph glyph-check" width="20" height="20" viewBox="0 0 20 20">
-                <path id="check-path" d="M5 10.5l3.2 3.2L15 7" />
-              </svg>
-              <span class="glyph glyph-dots"><i></i><i></i><i></i></span>
-              <svg class="glyph glyph-arrow" id="glyph-arrow" width="20" height="20" viewBox="0 0 20 20">
-                <path d="M6.5 13.5L13.5 6.5M8 6.5h5.5V12" />
-              </svg>
+              <span id="glyph-logo"></span>
+              <span class="badge">
+                <i data-icon="check" class="glyph glyph-check" data-part="check-path"></i>
+                <span class="glyph glyph-dots"><i></i><i></i><i></i></span>
+                <i data-icon="finished" class="glyph glyph-arrow" id="glyph-arrow"></i>
+              </span>
               <span class="glyph-ring"></span>
             </div>
 
@@ -64,18 +63,19 @@
               </button>
             </div>
             <span class="spark spark-1" aria-hidden="true">
-              <svg width="11" height="11" viewBox="0 0 12 12"><path d="M6 0L7.3 4.7L12 6L7.3 7.3L6 12L4.7 7.3L0 6L4.7 4.7Z" /></svg>
+              <i data-icon="spark" data-size="11"></i>
             </span>
             <span class="spark spark-2" aria-hidden="true">
-              <svg width="9" height="9" viewBox="0 0 12 12"><path d="M6 0L7.3 4.7L12 6L7.3 7.3L6 12L4.7 7.3L0 6L4.7 4.7Z" /></svg>
+              <i data-icon="spark" data-size="9"></i>
             </span>
             <span class="spark spark-3" aria-hidden="true">
-              <svg width="7" height="7" viewBox="0 0 12 12"><path d="M6 0L7.3 4.7L12 6L7.3 7.3L6 12L4.7 7.3L0 6L4.7 4.7Z" /></svg>
+              <i data-icon="spark" data-size="7"></i>
             </span>
           </div>
           <div class="notification-copy" id="copy">
             <div class="meta" id="meta">
               <strong id="title">Task completed</strong>
+              <span class="meta-logo" id="meta-logo" aria-hidden="true"></span>
               <span id="agent">Codex</span>
               <span class="separator" aria-hidden="true">·</span>
               <span id="project">samlu</span>
@@ -84,7 +84,7 @@
           </div>
           <div class="notification-actions" id="actions">
             <button id="dismiss" class="icon-button" type="button" aria-label="Dismiss">
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
+              <i data-icon="close" data-size="11"></i>
             </button>
             <button id="open" class="open-button" type="button">View</button>
           </div>
@@ -93,11 +93,11 @@
           <div class="card-actions" id="card-actions"></div>
           <nav class="queue-step" id="queue-step" aria-label="Pending requests" hidden>
             <button id="queue-prev" class="step-button" type="button" aria-label="Previous request">
-              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M6.5 2L3.5 5l3 3" /></svg>
+              <i data-icon="previous" data-size="10"></i>
             </button>
             <span id="queue-count">1 of 1</span>
             <button id="queue-next" class="step-button" type="button" aria-label="Next request">
-              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2l3 3-3 3" /></svg>
+              <i data-icon="next" data-size="10"></i>
             </button>
           </nav>
         </section>
@@ -106,6 +106,7 @@
       </main>
     </div>
     <script src="../platform.js"></script>
+    <script src="../samlu-icons.js"></script>
     <script src="./island.js"></script>
   </body>
 </html>

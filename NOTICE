@@ -3,3 +3,8 @@ Copyright 2026 Samlu contributors
 
 This product includes software developed as part of the Samlu project.
 Source code is licensed under the Apache License, Version 2.0. See LICENSE.
+
+The Claude logo (public/logos/claude.png) is a trademark of Anthropic, PBC, and
+the Codex logo (public/logos/codex.png) is a trademark of OpenAI. They are not
+covered by this project's licence. Samlu shows them only to say which agent a
+session or alert belongs to; neither company makes or endorses Samlu.

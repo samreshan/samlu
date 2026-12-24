@@ -179,7 +179,7 @@ passage. Strong matches also join the end of ordinary searches.
     llama.cpp's official `llama-server` build (Metal on macOS, Vulkan or CPU
     on Windows), in a helper process that starts when you search and quits
     after ten minutes unused. A query takes about 20 ms.
-    Try `? mountain reflected in a lake` to find a JPEG, PNG, or WebP in your selected folders. Image indexing runs locally and accepts files up to 64 MiB within decoder limits.
+    Try `? mountain reflected in a lake` to find a picture in your selected folders: JPEG, PNG and WebP everywhere, and HEIC, AVIF, TIFF and GIF on a Mac. Results show the picture itself, with a larger preview beside the list; on a Mac, documents, PDFs and videos show a real thumbnail too. Image indexing runs locally and accepts files up to 64 MiB within decoder limits.
   - **Small: Model2Vec `potion-retrieval-32M`** (about 125 MB). A query embeds
     in microseconds on any CPU.
   - **None**: exact words only, nothing to download.
@@ -319,9 +319,21 @@ tells you when an agent needs you, finishes a turn, or completes a task.
   knows, with its state: working, waiting for you, or idle. Click one to View
   it. The same list is in the launcher (type `#`; Return views the selection)
   and in the Sessions group of Settings › Agents.
-- A session drops off when it ends, or after 12 hours without an event. The
-  list is kept in memory, so it starts empty after a restart and fills in as
-  each session sends its next event.
+- On a Mac, rest the pointer on the notch, or the top middle of a screen
+  without one, to see every session. Turn it off with **Sessions in the notch**
+  in Settings › Agents.
+- While an agent works, its logo and a small light sit beside the camera. When
+  work of 15 seconds or more ends, the notch drops for a moment with the
+  session's name and plays the **task completed** sound, then keeps a check
+  there until you look. This needs **Bloom** and island alerts; otherwise the
+  usual alert is used.
+- On a Mac, Samlu also finds sessions it was never told about: Claude Code and
+  Codex from the files they keep about their own running sessions, and other
+  terminal agents (Gemini CLI, OpenCode, Aider and more) by their process,
+  which show only that they are open. Nothing in a browser is looked at. These
+  files are the tools' own and may change with an update; sessions connected
+  through hooks keep working regardless.
+- A session drops off when it ends, or after 12 hours without an event.
 
 #### History
 

@@ -277,7 +277,7 @@ Sensitive summaries should respect the configured privacy level. A privacy mode 
 The foundation is:
 
 - Warm neutral backgrounds rather than blue-gray enterprise surfaces
-- Soft white and charcoal text with strong contrast
+- Soft white text on black, dark olive text on ivory, never pure white
 - Samlu yellow used selectively for presence, listening, and primary actions
 - Restrained translucency on capsules and islands
 - Gentle depth with thin borders and controlled shadows
@@ -291,19 +291,57 @@ The foundation is:
 
 - System follows the macOS appearance and is the default.
 - Light uses warm ivory canvas and raised soft-white surfaces.
-- Dark uses warm charcoal rather than pure black.
-- The Samlu Island follows the appearance too: near-black in Dark, warm ivory in Light. The camera bridge stays black in both, since it stands in for hardware. On the near-black island a soft pool of light sits behind Buddy's mark so its olive half stays visible; the mark's colours never change.
+- Dark is pitch black, for displays whose blacks are truly dark: window, launcher and capsule backgrounds are `#000`, groups and controls are told apart by hairlines and the faintest warm lift, and text stops short of white so nothing glares.
+- The Samlu Island and the notch are part of the camera housing, so they are pure black in every appearance. On the black island a soft pool of light sits behind Buddy's mark so its olive half stays visible; the mark's colours never change.
 
 ### Core brand tokens
 
 - Brand yellow: `#efd01d`
 - Brand dark olive: `#44390c`
 - Light canvas: `#f5f2e8`
-- Dark canvas: `#15140f`
+- Dark canvas: `#000000`
 - Light ink: `#29250f`
-- Dark ink: `#f7f2df`
+- Dark ink: `#ece7d6`
 
 Implementation tokens live in `public/presence.css` and are shared by Settings, Voice Capsule, Launcher, and Samlu Island.
+
+## Icons
+
+Samlu has one icon set, drawn from the mark and kept in `public/samlu-icons.js`:
+
+- A 16-unit grid, square joins and cut ends, like the mark's edges.
+- One quarter-round corner, at the top left, from the mark's quarter circles.
+- One small solid square, the mark's foot, at the lower right.
+- Check, close and chevrons are too small for a foot and keep the square joins.
+
+Pages name an icon (`<i data-icon="agents">`) and never draw one. The tests in
+`src-tauri/src/icon_set.rs` fail when a page draws its own.
+
+Claude and Codex are shown by their makers' own logos, in `public/logos`. They
+say whose session or alert something is; they are never redrawn, recoloured or
+used as decoration, and one of Samlu's icons on the corner says what happened.
+
+## The notch
+
+One black shape, which is the camera housing until there is something to say.
+It grows out of the housing and folds back into it; it never appears beside it.
+
+- **Hidden.** Nothing runs: nothing is drawn.
+- **Running.** Wings grow beside the camera: who on the left, what on the right.
+  Four small squares pass a light round while an agent works; an amber square
+  means one needs you; a check means one finished and you have not looked yet.
+  A number appears only above one.
+- **Finished.** The shape drops for about four seconds with the session's name
+  and "Done", the check draws itself, one soft light crosses the lower edge,
+  and the chosen "completed" sound plays once. Only work of 15 seconds or more
+  counts, so quick replies stay quiet.
+- **Open.** Resting the pointer on it opens the list: what needs you, what
+  finished, what works, then the quiet ones on one line each. A click opens the
+  session. Looking clears the checks.
+- It shows in every Space, full screen included. Pointing at it never takes the
+  keyboard; only a click does, on its way to the session.
+- An alert always wins: the shape folds away before the island opens.
+- If another app draws on the notch, the list and the news open just below it.
 
 ## Accessibility and motion
 
