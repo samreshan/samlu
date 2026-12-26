@@ -15,7 +15,7 @@
   --done-soft: rgba(143, 211, 168, 0.14);
   --neck: 38px;
   --notch: 200px;
-  --panel: 404px;
+  --panel: 440px;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   /* A spring with one small overshoot, where supported. */
   --spring: var(--out);
@@ -212,6 +212,14 @@ body {
   color: var(--wait);
 }
 
+.sign[data-sign="files"] {
+  color: var(--ink-secondary);
+}
+
+.sign[data-sign="files"] svg {
+  stroke-width: 1.6;
+}
+
 .sign[data-sign="done"] {
   color: var(--done);
 }
@@ -335,11 +343,54 @@ header {
   align-items: center;
   justify-content: space-between;
   height: var(--strip, var(--neck));
-  padding: 0 18px;
+  padding: 0 10px;
 }
 
-h1 {
-  font: 600 12.5px/1 var(--samlu-display);
+nav {
+  display: flex;
+  gap: 2px;
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+nav button,
+#lock {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink-muted);
+}
+
+nav button.pointed,
+#lock.pointed {
+  color: var(--ink);
+}
+
+nav button[aria-current="true"] {
+  background: var(--hover);
+  color: var(--brand);
+}
+
+#lock[aria-pressed="true"] {
+  color: var(--brand);
+}
+
+nav svg,
+#lock svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
 }
 
 #tally {
@@ -357,7 +408,7 @@ h1 {
 }
 
 ul {
-  max-height: 352px;
+  max-height: 298px;
   padding: 5px 8px 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -365,12 +416,13 @@ ul {
   scrollbar-width: none;
 }
 
-ul::-webkit-scrollbar {
+ul::-webkit-scrollbar,
+.tiles::-webkit-scrollbar {
   display: none;
 }
 
 /* More below: the last row fades instead of being cut. */
-ul[data-more="true"] {
+[data-more="true"] {
   -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent);
   mask-image: linear-gradient(#000 calc(100% - 34px), transparent);
 }
@@ -400,7 +452,7 @@ ul[data-more="true"] {
   background: rgba(255, 250, 230, 0.13);
 }
 
-.session:focus-visible {
+button:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
@@ -517,6 +569,316 @@ li.rest {
 .note {
   padding: 6px 19px 3px;
   color: var(--wait);
+}
+
+/* ------------------------------------------------------------------ limits */
+
+#limits {
+  margin: 6px 19px 0;
+  padding: 10px 0 5px;
+  border-top: 1px solid rgba(255, 250, 230, 0.075);
+}
+
+.limit {
+  display: grid;
+  grid-template-columns: 28px 62px repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 11px;
+}
+
+.limit + .limit {
+  margin-top: 12px;
+}
+
+.signin {
+  grid-column: 3 / -1;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.signin code {
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 6px;
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.meter + .meter {
+  margin-left: 5px;
+}
+
+.meter .left {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Square ends, like the pieces of the mark. */
+.bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  background: rgba(255, 250, 230, 0.14);
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+}
+
+.meter .resets {
+  grid-column: 1 / -1;
+  color: var(--ink-muted);
+}
+
+.meter[data-low="true"] .left {
+  color: var(--wait);
+}
+
+.meter[data-low="true"] .bar i {
+  background: var(--wait);
+}
+
+/* ------------------------------------------------------------------- shelf */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  max-height: 300px;
+  padding: 7px 12px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 10px 8px 8px;
+  border-radius: 14px;
+}
+
+.tile.pointed {
+  background: var(--hover);
+}
+
+.face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 58px;
+  color: var(--ink-secondary);
+}
+
+.face img {
+  max-width: 100%;
+  max-height: 58px;
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+.face svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+}
+
+.name {
+  display: flex;
+  max-width: 100%;
+  font-size: 12px;
+  white-space: pre;
+}
+
+.name span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name span:last-child {
+  flex: none;
+}
+
+.remove {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: #2a271d;
+  color: var(--ink-secondary);
+  opacity: 0;
+}
+
+.tile.pointed .remove,
+.remove:focus-visible {
+  opacity: 1;
+}
+
+.remove.pointed {
+  color: var(--ink);
+}
+
+.remove svg {
+  width: 9px;
+  height: 9px;
+  fill: none;
+  stroke: currentColor;
+}
+
+.drop {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  height: 104px;
+  margin: 7px 14px 5px;
+  border: 1.5px dashed rgba(255, 250, 230, 0.2);
+  border-radius: 16px;
+}
+
+.drop strong {
+  font-weight: 500;
+}
+
+.drop span {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.drop[data-receiving="true"] {
+  border-color: var(--brand);
+  background: rgba(241, 211, 38, 0.1);
+}
+
+.drop[data-receiving="true"] strong {
+  color: var(--brand);
+}
+
+footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 14px 1px;
+}
+
+#drag-all {
+  margin-right: auto;
+}
+
+.quiet {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink-secondary);
+  font: 500 12px/1.3 var(--samlu-font);
+}
+
+.quiet.pointed {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+/* --------------------------------------------------------------- clipboard */
+
+#clips li {
+  position: relative;
+}
+
+.copied {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.copied.pointed {
+  background: var(--hover);
+}
+
+.copied .what {
+  font-weight: 400;
+}
+
+.copied > svg,
+.hold svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.4;
+}
+
+.copied[data-done="true"] .state {
+  color: var(--done);
+}
+
+/* Files copied can go straight to the shelf. */
+.hold {
+  position: absolute;
+  top: 5px;
+  right: 58px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+}
+
+.copied:has(+ .hold) .what {
+  padding-right: 42px;
+}
+
+.hold.pointed {
+  background: rgba(255, 250, 230, 0.13);
+}
+
+.hold.pointed svg {
+  stroke: var(--brand);
+}
+
+.strong {
+  justify-self: start;
+  margin-top: 9px;
+  padding: 6px 13px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--brand);
+  color: #161616;
+  font: 600 12.5px/1.3 var(--samlu-font);
 }
 
 /* ------------------------------------------------------------------ motion */

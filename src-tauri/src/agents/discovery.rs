@@ -149,6 +149,10 @@ fn claude_state(status: Option<&str>) -> SessionState {
 
 fn claude_session(json: &str, processes: &Processes) -> Option<SessionInfo> {
     let file: ClaudeSession = serde_json::from_str(json).ok()?;
+    // Samlu asking for the usage limits is not somebody's session.
+    if Path::new(&file.cwd).ends_with(super::limits::CLAUDE_FOLDER) {
+        return None;
+    }
     let process = processes.get(&file.pid)?;
     if !process.command.to_ascii_lowercase().contains("claude") {
         return None;
@@ -635,20 +639,19 @@ pub struct Scanner {
     rollouts: RolloutCache,
 }
 
+/// Where an agent keeps its files, honouring the same variable it does.
+pub(super) fn agent_folder(variable: &str, usual: &str) -> Option<PathBuf> {
+    std::env::var_os(variable)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| dirs::home_dir().map(|home| home.join(usual)))
+}
+
 impl Scanner {
-    /// Looks where the agents keep their files, honouring the same variables
-    /// they do.
     pub fn new() -> Option<Self> {
-        let home = dirs::home_dir()?;
-        let folder = |variable: &str, usual: &str| {
-            std::env::var_os(variable)
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-                .unwrap_or_else(|| home.join(usual))
-        };
         Some(Self {
-            claude: folder("CLAUDE_CONFIG_DIR", ".claude").join("sessions"),
-            codex: folder("CODEX_HOME", ".codex"),
+            claude: agent_folder("CLAUDE_CONFIG_DIR", ".claude")?.join("sessions"),
+            codex: agent_folder("CODEX_HOME", ".codex")?,
             rollouts: RolloutCache::default(),
         })
     }
@@ -742,6 +745,13 @@ mod tests {
         assert_eq!(found.project_label, "samlu");
         assert_eq!(found.last_event_at, at(60));
         assert_eq!(found.origin.host_session.as_deref(), Some("local_ab-1"));
+    }
+
+    #[test]
+    fn samlus_own_question_is_not_a_session() {
+        let processes = Processes::from([process(7, 1, false, "claude")]);
+        let file = claude_file(7, "busy", at(60)).replace("projects/samlu", "Samlu/samlu-usage");
+        assert!(claude_session(&file, &processes).is_none());
     }
 
     #[test]

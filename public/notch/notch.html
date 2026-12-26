@@ -10,8 +10,8 @@
   </head>
   <body>
     <!-- One black shape that starts as the camera housing and grows out of
-         it: wings while something runs, a drop when something finishes, the
-         whole list on hover. -->
+         it: wings while something runs, a drop when something finishes, and
+         on hover the sessions, the shelf and the clipboard. -->
     <main class="stage" id="stage" data-showing="none" data-attached="true">
       <div class="shell" id="shell">
         <div class="clip">
@@ -23,16 +23,52 @@
           <p class="moment" id="moment" role="status"></p>
           <i class="sweep" aria-hidden="true"></i>
 
-          <section class="panel" id="panel" aria-label="Running AI sessions">
+          <section class="panel" id="panel" aria-label="Samlu">
             <header>
-              <h1>AI sessions</h1>
-              <p id="tally"></p>
+              <nav id="tabs" aria-label="Views">
+                <button type="button" data-view="sessions" aria-label="AI sessions"><i data-icon="agents"></i></button>
+                <button type="button" data-view="shelf" aria-label="Shelf"><i data-icon="shelf"></i></button>
+                <button type="button" data-view="clips" aria-label="Clipboard"><i data-icon="clipboard"></i></button>
+              </nav>
+              <div class="right">
+                <p id="tally"></p>
+                <button type="button" id="lock" aria-pressed="false" aria-label="Open only when clicked"></button>
+              </div>
             </header>
-            <ul id="list"></ul>
-            <p class="nothing" id="nothing" hidden>
-              <strong>Nothing running</strong>
-              <span>Claude Code, Codex and terminal agents appear here.</span>
-            </p>
+
+            <div class="view" data-view="sessions">
+              <ul id="list"></ul>
+              <p class="nothing" id="nothing" hidden>
+                <strong>Nothing running</strong>
+                <span>Claude Code, Codex and terminal agents appear here.</span>
+              </p>
+              <div id="limits" hidden></div>
+            </div>
+
+            <div class="view" data-view="shelf" hidden>
+              <div class="tiles" id="tiles"></div>
+              <p class="drop" id="drop">
+                <strong>Drop files here</strong>
+                <span>They wait until you drag them into another app.</span>
+              </p>
+              <footer id="shelf-foot" hidden>
+                <button type="button" class="quiet" id="drag-all">Drag all</button>
+                <button type="button" class="quiet" id="clear-shelf">Clear</button>
+              </footer>
+            </div>
+
+            <div class="view" data-view="clips" hidden>
+              <ul id="clips"></ul>
+              <p class="nothing" id="no-clips" hidden>
+                <strong>Nothing copied yet</strong>
+                <span>What you copy appears here. Click it to copy it again.</span>
+              </p>
+              <div class="nothing" id="clips-off" hidden>
+                <strong>Clipboard history is off</strong>
+                <span>Samlu can keep the last 40 things you copy, only on this Mac. Passwords from a password manager are skipped.</span>
+                <button type="button" class="strong" id="clips-on">Turn it on</button>
+              </div>
+            </div>
             <p class="note" id="note" role="status" hidden></p>
           </section>
         </div>

@@ -56,6 +56,8 @@ pub struct AgentAlertSettings {
     pub reminder_mins: u64,
     /// Running sessions on hover at the notch, and the ears beside it.
     pub show_notch: bool,
+    /// Pointing at the notch does nothing; clicking it still opens it.
+    pub notch_locked: bool,
 }
 
 impl Default for AgentAlertSettings {
@@ -81,6 +83,7 @@ impl Default for AgentAlertSettings {
             deny_shortcut: deny.to_string(),
             reminder_mins: 3,
             show_notch: true,
+            notch_locked: false,
         }
     }
 }

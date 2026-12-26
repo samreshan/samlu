@@ -13,7 +13,11 @@ const CAPACITY: usize = 40;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct ClipboardItem {
     pub id: String,
+    /// The text, or the names of the files.
     pub text: String,
+    /// Set when files were copied rather than text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<PathBuf>,
     pub timestamp: DateTime<Utc>,
 }
 
@@ -35,12 +39,24 @@ impl ClipboardHistory {
         }
     }
 
+    /// Everything remembered, files included, newest first.
+    pub fn recent(&self) -> Vec<ClipboardItem> {
+        self.items.lock().unwrap().iter().cloned().collect()
+    }
+
+    pub fn find(&self, id: &str) -> Option<ClipboardItem> {
+        let items = self.items.lock().unwrap();
+        items.iter().find(|item| item.id == id).cloned()
+    }
+
+    /// Copied text, for the launcher.
     pub fn search(&self, query: &str, limit: usize) -> Vec<ClipboardItem> {
         let query = query.to_lowercase();
         self.items
             .lock()
             .unwrap()
             .iter()
+            .filter(|item| item.files.is_empty())
             .filter(|item| query.is_empty() || item.text.to_lowercase().contains(&query))
             .take(limit)
             .cloned()
@@ -52,17 +68,34 @@ impl ClipboardHistory {
         if text.is_empty() || text.chars().count() > 10_000 {
             return;
         }
+        self.remember(text, Vec::new());
+    }
+
+    pub fn record_files(&self, files: Vec<PathBuf>) {
+        let names: Vec<_> = files
+            .iter()
+            .filter_map(|path| path.file_name())
+            .map(|name| name.to_string_lossy())
+            .collect();
+        if !names.is_empty() {
+            self.remember(names.join(", "), files);
+        }
+    }
+
+    fn remember(&self, text: String, files: Vec<PathBuf>) {
+        let same = |item: &ClipboardItem| item.text == text && item.files == files;
         let mut items = self.items.lock().unwrap();
-        if items.front().is_some_and(|item| item.text == text) {
+        if items.front().is_some_and(same) {
             return;
         }
-        items.retain(|item| item.text != text);
+        items.retain(|item| !same(item));
         items.push_front(ClipboardItem {
             id: format!(
                 "{:x}",
                 chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
             ),
             text,
+            files,
             timestamp: Utc::now(),
         });
         while items.len() > CAPACITY {
@@ -91,6 +124,7 @@ impl ClipboardHistory {
 pub fn start_monitor(app: AppHandle, history: Arc<ClipboardHistory>) {
     std::thread::spawn(move || {
         let mut previous = String::new();
+        let mut seen = None;
         loop {
             std::thread::sleep(Duration::from_millis(1200));
             if !app
@@ -99,6 +133,21 @@ pub fn start_monitor(app: AppHandle, history: Arc<ClipboardHistory>) {
                 .clipboard_history_enabled
             {
                 continue;
+            }
+            if let Some((count, secret)) = crate::platform::clipboard_look() {
+                if seen.replace(count) == Some(count) {
+                    continue;
+                }
+                // A password manager's copy is never remembered.
+                if secret {
+                    continue;
+                }
+                let files = crate::platform::clipboard_files();
+                if !files.is_empty() {
+                    previous.clear();
+                    history.record_files(files);
+                    continue;
+                }
             }
             if let Ok(text) = app.clipboard().read_text() {
                 if text != previous {
@@ -113,4 +162,44 @@ pub fn start_monitor(app: AppHandle, history: Arc<ClipboardHistory>) {
 #[tauri::command]
 pub fn clear_clipboard_history(history: tauri::State<'_, Arc<ClipboardHistory>>) {
     history.clear();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn history(name: &str) -> ClipboardHistory {
+        let dir = std::env::temp_dir().join(format!("samlu-clips-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        ClipboardHistory::load(&dir)
+    }
+
+    #[test]
+    fn files_are_remembered_but_not_offered_as_text() {
+        let history = history("files");
+        history.record("hello".into());
+        history.record_files(vec!["/a/One.pdf".into(), "/b/Two.png".into()]);
+        let recent = history.recent();
+        assert_eq!(recent[0].text, "One.pdf, Two.png");
+        assert_eq!(recent[0].files.len(), 2);
+        assert!(history.search("one", 9).is_empty());
+        assert_eq!(history.search("", 9).len(), 1);
+    }
+
+    #[test]
+    fn copying_again_moves_it_to_the_front() {
+        let history = history("again");
+        for text in ["a", "b", "a"] {
+            history.record(text.into());
+        }
+        let texts: Vec<_> = history.recent().into_iter().map(|item| item.text).collect();
+        assert_eq!(texts, ["a", "b"]);
+    }
+
+    #[test]
+    fn a_history_from_before_files_still_loads() {
+        let old = r#"[{"id":"1","text":"x","timestamp":"2026-01-01T00:00:00Z"}]"#;
+        let items: VecDeque<ClipboardItem> = serde_json::from_str(old).unwrap();
+        assert!(items[0].files.is_empty());
+    }
 }

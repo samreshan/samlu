@@ -8,6 +8,7 @@ pub mod discovery;
 pub mod finish;
 pub mod hub;
 pub mod island_queue;
+pub mod limits;
 pub mod origin;
 pub mod sessions;
 pub mod shortcuts;
