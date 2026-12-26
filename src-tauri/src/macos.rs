@@ -42,6 +42,7 @@ extern "C" {
     fn samlu_is_developer_id_signed() -> bool;
     fn samlu_notch_watch(window: *mut std::ffi::c_void, callback: extern "C" fn(i32));
     fn samlu_notch_set_enabled(enabled: bool);
+    fn samlu_notch_set_locked(locked: bool);
     fn samlu_notch_set_body(width: f64, height: f64);
     fn samlu_notch_pointed(out: *mut f64);
     fn samlu_notch_present(
@@ -52,6 +53,14 @@ extern "C" {
         out: *mut f64,
     ) -> bool;
     fn samlu_notch_hide(window: *mut std::ffi::c_void);
+    fn samlu_notch_drag_out(
+        window: *mut std::ffi::c_void,
+        paths: *const *const std::ffi::c_char,
+        count: usize,
+    ) -> bool;
+    fn samlu_clipboard_look(secret: *mut bool) -> std::ffi::c_long;
+    fn samlu_clipboard_files(length: *mut usize) -> *mut std::ffi::c_char;
+    fn samlu_clipboard_write_files(paths: *const *const std::ffi::c_char, count: usize) -> bool;
 }
 
 #[derive(Clone, Debug)]
@@ -351,10 +360,11 @@ pub struct NotchPlace {
     pub attached: bool,
 }
 
-/// Reports the pointer resting on the notch (1), leaving the open panel (0)
-/// displays changing (2), the neighbour's window moving (3) and the pointer
-/// moving over the open list (4). Watching the
-/// pointer needs no permission.
+/// Reports the pointer resting on the notch (1), leaving the open panel (0),
+/// displays changing (2), the neighbour's window moving (3), the pointer
+/// moving over the open panel (4), files being dragged to the notch (5), and
+/// files dragged out of it being taken (6) or not (7). Watching the pointer
+/// needs no permission.
 pub fn notch_watch(window: &WebviewWindow, callback: extern "C" fn(i32)) {
     if let Ok(pointer) = window.ns_window() {
         unsafe { samlu_notch_watch(pointer, callback) };
@@ -365,7 +375,6 @@ pub fn notch_set_enabled(enabled: bool) {
     unsafe { samlu_notch_set_enabled(enabled) };
 }
 
-/// The panel's drawn size: only that part of the window takes clicks.
 /// Where the pointer is on the open list, from the window's top left, or
 /// negative. Call from the watch's callback.
 pub fn notch_pointed() -> (f64, f64) {
@@ -374,6 +383,12 @@ pub fn notch_pointed() -> (f64, f64) {
     (out[0], out[1])
 }
 
+/// Locked, the notch opens when clicked and not when pointed at.
+pub fn notch_set_locked(locked: bool) {
+    unsafe { samlu_notch_set_locked(locked) };
+}
+
+/// The panel's drawn size: only that part of the window takes clicks.
 pub fn notch_set_body(width: f64, height: f64) {
     unsafe { samlu_notch_set_body(width, height) };
 }
@@ -406,4 +421,60 @@ pub fn notch_hide(window: &WebviewWindow) {
     if let Ok(pointer) = window.ns_window() {
         unsafe { samlu_notch_hide(pointer) };
     }
+}
+
+/// `paths` as C strings, handed to `call` as an array.
+fn with_paths(
+    paths: &[std::path::PathBuf],
+    call: impl FnOnce(*const *const std::ffi::c_char, usize) -> bool,
+) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let paths: Vec<CString> = paths
+        .iter()
+        .filter_map(|path| CString::new(path.as_os_str().as_bytes()).ok())
+        .collect();
+    let pointers: Vec<_> = paths.iter().map(|path| path.as_ptr()).collect();
+    call(pointers.as_ptr(), pointers.len())
+}
+
+/// Starts dragging files out of the notch, while the button is down. The
+/// watch's callback says later whether another app took them.
+pub fn notch_drag_out(window: &WebviewWindow, paths: &[std::path::PathBuf]) -> bool {
+    let Ok(pointer) = window.ns_window() else {
+        return false;
+    };
+    with_paths(paths, |paths, count| unsafe {
+        samlu_notch_drag_out(pointer, paths, count)
+    })
+}
+
+/// How often the clipboard has changed, and whether what is on it asks not to
+/// be remembered. `None` where the system can't say.
+pub fn clipboard_look() -> Option<(i64, bool)> {
+    let mut secret = false;
+    let count = unsafe { samlu_clipboard_look(&mut secret) };
+    Some((count as i64, secret))
+}
+
+/// The files on the clipboard.
+pub fn clipboard_files() -> Vec<std::path::PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut length = 0usize;
+    let joined = unsafe { samlu_clipboard_files(&mut length) };
+    if joined.is_null() {
+        return Vec::new();
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(joined.cast::<u8>(), length) }.to_vec();
+    unsafe { libc::free(joined.cast()) };
+    bytes
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| std::ffi::OsStr::from_bytes(path).into())
+        .collect()
+}
+
+pub fn clipboard_write_files(paths: &[std::path::PathBuf]) -> bool {
+    with_paths(paths, |paths, count| unsafe {
+        samlu_clipboard_write_files(paths, count)
+    })
 }

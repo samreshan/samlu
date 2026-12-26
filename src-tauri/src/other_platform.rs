@@ -168,6 +168,8 @@ pub fn notch_watch(_window: &WebviewWindow, _callback: extern "C" fn(i32)) {}
 
 pub fn notch_set_enabled(_enabled: bool) {}
 
+pub fn notch_set_locked(_locked: bool) {}
+
 pub fn notch_pointed() -> (f64, f64) {
     (-1.0, -1.0)
 }
@@ -184,3 +186,21 @@ pub fn notch_present(
 }
 
 pub fn notch_hide(_window: &WebviewWindow) {}
+
+pub fn notch_drag_out(_window: &WebviewWindow, _paths: &[std::path::PathBuf]) -> bool {
+    false
+}
+
+/// Only macOS says how often its clipboard changed; elsewhere the history
+/// compares the text itself.
+pub fn clipboard_look() -> Option<(i64, bool)> {
+    None
+}
+
+pub fn clipboard_files() -> Vec<std::path::PathBuf> {
+    Vec::new()
+}
+
+pub fn clipboard_write_files(_paths: &[std::path::PathBuf]) -> bool {
+    false
+}

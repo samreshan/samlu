@@ -9,7 +9,7 @@
 
 typedef void (*SamluNotchCallback)(int event);
 
-enum { SamluNotchLeave = 0, SamluNotchEnter = 1, SamluNotchScreensChanged = 2, SamluNotchNeighborMoved = 3, SamluNotchPointed = 4 };
+enum { SamluNotchLeave = 0, SamluNotchEnter = 1, SamluNotchScreensChanged = 2, SamluNotchNeighborMoved = 3, SamluNotchPointed = 4, SamluNotchDraggedIn = 5, SamluNotchTaken = 6, SamluNotchKept = 7 };
 /// Rest: wings beside the housing. Moment: something finished, for a few
 /// seconds. Open: the list, which takes clicks.
 enum { SamluNotchModeHidden = 0, SamluNotchModeRest = 1, SamluNotchModeOpen = 2, SamluNotchModeMoment = 3 };
@@ -30,6 +30,9 @@ static const NSTimeInterval samluCloseGrace = 0.26;
 static __weak NSWindow *samluNotchWindow;
 static SamluNotchCallback samluNotchCallback;
 static BOOL samluNotchEnabled;
+/// Locked, it opens when clicked and not when pointed at.
+static BOOL samluNotchLocked;
+static id samluAwake;
 static int samluNotchMode = SamluNotchModeHidden;
 /// The shape as drawn, from the top of the window.
 static NSSize samluNotchBody;
@@ -42,6 +45,12 @@ static NSPoint samluNotchPointed = {-1.0, -1.0};
 static NSTimer *samluDwellTimer;
 static NSTimer *samluOpenTimer;
 static NSDate *samluOutsideSince;
+/// The drag pasteboard as it was when the button went down: a drag that began
+/// since then has written to it.
+static NSInteger samluDragCount;
+/// Files are on their way out of the shelf.
+static BOOL samluDraggingOut;
+static BOOL samluHideAfterDrag;
 
 static BOOL samlu_screen_has_notch(NSScreen *screen) {
   if (@available(macOS 12.0, *)) {
@@ -140,6 +149,33 @@ static NSScreen *samlu_built_in_notch_screen(void) {
   return nil;
 }
 
+/// Files another app is dragging, close enough to the housing to mean it. The
+/// place is checked first, so the pasteboard is asked only there.
+static BOOL samlu_files_near_notch(NSScreen **found) {
+  if (([NSEvent pressedMouseButtons] & 1) == 0 || samluDraggingOut) {
+    return NO;
+  }
+  NSScreen *screen = samlu_notch_screen_for_pointer();
+  if (screen == nil) {
+    return NO;
+  }
+  NSPoint pointer = [NSEvent mouseLocation];
+  NSWindow *window = samluNotchWindow;
+  BOOL onWings = window != nil && window.isVisible && samluNotchMode != SamluNotchModeHidden &&
+    NSPointInRect(pointer, NSInsetRect(samlu_notch_body_rect(window), -10.0, -10.0));
+  if (!onWings && !NSPointInRect(pointer, NSInsetRect(samlu_notch_rect(screen), -40.0, -14.0))) {
+    return NO;
+  }
+  NSPasteboard *dragged = [NSPasteboard pasteboardWithName:NSPasteboardNameDrag];
+  if (dragged.changeCount == samluDragCount || ![dragged.types containsObject:NSPasteboardTypeFileURL]) {
+    return NO;
+  }
+  if (found != NULL) {
+    *found = screen;
+  }
+  return YES;
+}
+
 static BOOL samlu_pointer_on_notch(NSScreen **found) {
   NSScreen *screen = samlu_notch_screen_for_pointer();
   if (screen == nil) {
@@ -221,8 +257,10 @@ static void samlu_notch_pointer_moved(void) {
     return;
   }
   NSScreen *screen = nil;
-  // A held button is a drag or a menu being used, not a glance at the notch.
-  if (!samluNotchEnabled || [NSEvent pressedMouseButtons] != 0 || !samlu_pointer_on_notch(&screen)) {
+  // A held button is a menu being used, not a glance at the notch, unless it
+  // is bringing files.
+  BOOL held = [NSEvent pressedMouseButtons] != 0;
+  if (!samluNotchEnabled || samluNotchLocked || !(held ? samlu_files_near_notch(&screen) : samlu_pointer_on_notch(&screen))) {
     samlu_notch_stop_dwell();
     return;
   }
@@ -233,9 +271,16 @@ static void samlu_notch_pointer_moved(void) {
   samluDwellTimer = [NSTimer timerWithTimeInterval:dwell repeats:NO block:^(NSTimer *timer) {
     (void)timer;
     samluDwellTimer = nil;
-    if (samluNotchEnabled && samluNotchMode != SamluNotchModeOpen &&
-        samlu_pointer_on_notch(NULL) && samluNotchCallback != NULL) {
-      samluNotchCallback(SamluNotchEnter);
+    if (!samluNotchEnabled || samluNotchLocked || samluNotchMode == SamluNotchModeOpen ||
+        samluNotchCallback == NULL) {
+      return;
+    }
+    if ([NSEvent pressedMouseButtons] == 0) {
+      if (samlu_pointer_on_notch(NULL)) {
+        samluNotchCallback(SamluNotchEnter);
+      }
+    } else if (samlu_files_near_notch(NULL)) {
+      samluNotchCallback(SamluNotchDraggedIn);
     }
   }];
   [[NSRunLoop mainRunLoop] addTimer:samluDwellTimer forMode:NSRunLoopCommonModes];
@@ -253,6 +298,28 @@ void samlu_notch_watch(void *windowPointer, SamluNotchCallback callback) {
     if (watching) {
       return;
     }
+    // Left alone for a while, an app without windows is put to nap: its timers
+    // come late, and a hover then does nothing. This keeps Samlu answering and
+    // still lets the Mac sleep.
+    samluAwake = [NSProcessInfo.processInfo
+      beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep
+                        reason:@"Answering the pointer at the notch"];
+    void (^pressed)(void) = ^{
+      if (samluNotchEnabled && samluNotchLocked && samluNotchMode != SamluNotchModeOpen &&
+          samlu_pointer_on_notch(NULL) && samluNotchCallback != NULL) {
+        samluNotchCallback(SamluNotchEnter);
+      }
+      samluDragCount = [NSPasteboard pasteboardWithName:NSPasteboardNameDrag].changeCount;
+    };
+    pressed();
+    [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^(NSEvent *event) {
+      (void)event;
+      pressed();
+    }];
+    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^NSEvent *(NSEvent *event) {
+      pressed();
+      return event;
+    }];
     NSEventMask moved = NSEventMaskMouseMoved | NSEventMaskLeftMouseDragged;
     [NSEvent addGlobalMonitorForEventsMatchingMask:moved handler:^(NSEvent *event) {
       (void)event;
@@ -272,6 +339,25 @@ void samlu_notch_watch(void *windowPointer, SamluNotchCallback callback) {
                   samluNotchCallback(SamluNotchScreensChanged);
                 }
               }];
+  });
+}
+
+void samlu_notch_set_locked(bool locked) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    samluNotchLocked = locked;
+    if (locked) {
+      samlu_notch_stop_dwell();
+    }
+  });
+}
+
+/// Looks again shortly after the panel closed: a pointer that came back while
+/// it was closing, and now rests there, sends no more events.
+static void samlu_notch_look_again(void) {
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+    if (samluNotchMode != SamluNotchModeOpen) {
+      samlu_notch_pointer_moved();
+    }
   });
 }
 
@@ -296,6 +382,18 @@ void samlu_notch_set_body(double width, double height) {
     samluNotchBody = NSMakeSize(width, height);
     samlu_notch_track_open();
   });
+}
+
+/// Takes the window off the screen. A drag that began in it must not lose the
+/// window it came from, so until that ends it is only made invisible.
+static void samlu_notch_put_away(NSWindow *window) {
+  if (samluDraggingOut) {
+    samluHideAfterDrag = YES;
+    window.alphaValue = 0.0;
+    window.ignoresMouseEvents = YES;
+    return;
+  }
+  [window orderOut:nil];
 }
 
 /// Places the window for `mode` and shows it, or hides it. Writes the
@@ -332,7 +430,7 @@ bool samlu_notch_present(
       samluNotchMode = SamluNotchModeHidden;
       [samluOpenTimer invalidate];
       samluOpenTimer = nil;
-      [window orderOut:nil];
+      samlu_notch_put_away(window);
       return;
     }
 
@@ -375,9 +473,15 @@ bool samlu_notch_present(
     }
     window.ignoresMouseEvents = YES;
     [window setFrame:frame display:YES animate:NO];
+    samluHideAfterDrag = NO;
+    window.alphaValue = 1.0;
     [window orderFrontRegardless];
 
+    BOOL closed = samluNotchMode == SamluNotchModeOpen && mode != SamluNotchModeOpen;
     samluNotchMode = mode;
+    if (closed) {
+      samlu_notch_look_again();
+    }
     [samluOpenTimer invalidate];
     samluOpenTimer = nil;
     samluOutsideSince = nil;
@@ -418,6 +522,98 @@ void samlu_notch_hide(void *windowPointer) {
     samluNotchMode = SamluNotchModeHidden;
     [samluOpenTimer invalidate];
     samluOpenTimer = nil;
-    [(__bridge NSWindow *)windowPointer orderOut:nil];
+    samlu_notch_put_away((__bridge NSWindow *)windowPointer);
+    samlu_notch_look_again();
   });
+}
+
+
+/// Files leaving the shelf. The other app gets a copy or a link and never the
+/// original, which stays where it was.
+@interface SamluShelfSource : NSObject <NSDraggingSource>
+@end
+
+@implementation SamluShelfSource
+- (NSDragOperation)draggingSession:(NSDraggingSession *)session
+    sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
+  (void)session;
+  (void)context;
+  return NSDragOperationCopy | NSDragOperationLink;
+}
+
+- (void)draggingSession:(NSDraggingSession *)session
+           endedAtPoint:(NSPoint)point
+              operation:(NSDragOperation)operation {
+  (void)session;
+  NSWindow *window = samluNotchWindow;
+  // Let go over the shelf itself: they never left.
+  BOOL back = window != nil && samluNotchMode == SamluNotchModeOpen &&
+    NSPointInRect(point, samlu_notch_body_rect(window));
+  samluDraggingOut = NO;
+  if (window != nil && samluHideAfterDrag) {
+    samluHideAfterDrag = NO;
+    [window orderOut:nil];
+    window.alphaValue = 1.0;
+  }
+  if (samluNotchCallback != NULL) {
+    samluNotchCallback(operation != NSDragOperationNone && !back ? SamluNotchTaken : SamluNotchKept);
+  }
+}
+@end
+
+/// Starts dragging `count` files out of the notch window, under the button
+/// that is held down now. The callback says later whether they were taken.
+bool samlu_notch_drag_out(void *windowPointer, const char *const *paths, size_t count) {
+  if (windowPointer == NULL || paths == NULL || count == 0) {
+    return false;
+  }
+  __block BOOL started = NO;
+  void (^start)(void) = ^{
+    if (samluDraggingOut || ([NSEvent pressedMouseButtons] & 1) == 0) {
+      return;
+    }
+    static SamluShelfSource *source;
+    if (source == nil) {
+      source = [SamluShelfSource new];
+    }
+    NSWindow *window = (__bridge NSWindow *)windowPointer;
+    NSView *view = window.contentView;
+    NSPoint inWindow = window.mouseLocationOutsideOfEventStream;
+    NSPoint at = [view convertPoint:inWindow fromView:nil];
+    NSMutableArray<NSDraggingItem *> *items = [NSMutableArray array];
+    for (size_t index = 0; index < count; index++) {
+      NSURL *url = [NSURL fileURLWithFileSystemRepresentation:paths[index] isDirectory:NO relativeToURL:nil];
+      NSString *path = url.path;
+      if (path == nil) {
+        continue;
+      }
+      NSDraggingItem *item = [[NSDraggingItem alloc] initWithPasteboardWriter:[NSURL fileURLWithPath:path]];
+      NSImage *icon = [NSWorkspace.sharedWorkspace iconForFile:path];
+      CGFloat step = MIN(index, 4) * 5.0;
+      [item setDraggingFrame:NSMakeRect(at.x - 24.0 + step, at.y - 24.0 + step, 48.0, 48.0) contents:icon];
+      [items addObject:item];
+    }
+    NSEvent *event = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDragged
+                                        location:inWindow
+                                   modifierFlags:0
+                                       timestamp:NSProcessInfo.processInfo.systemUptime
+                                    windowNumber:window.windowNumber
+                                         context:nil
+                                     eventNumber:0
+                                      clickCount:1
+                                        pressure:1.0];
+    if (items.count == 0 || event == nil) {
+      return;
+    }
+    samluDraggingOut = YES;
+    NSDraggingSession *session = [view beginDraggingSessionWithItems:items event:event source:source];
+    session.animatesToStartingPositionsOnCancelOrFail = YES;
+    started = YES;
+  };
+  if ([NSThread isMainThread]) {
+    start();
+  } else {
+    dispatch_sync(dispatch_get_main_queue(), start);
+  }
+  return started == YES;
 }

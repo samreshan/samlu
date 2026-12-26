@@ -14,6 +14,16 @@ const el = {
   list: byId("list"),
   nothing: byId("nothing"),
   note: byId("note"),
+  tabs: byId("tabs"),
+  lock: byId("lock"),
+  limits: byId("limits"),
+  tiles: byId("tiles"),
+  drop: byId("drop"),
+  shelfFoot: byId("shelf-foot"),
+  dragAll: byId("drag-all"),
+  clips: byId("clips"),
+  noClips: byId("no-clips"),
+  clipsOff: byId("clips-off"),
 };
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -31,6 +41,19 @@ let animations = [];
 let noteTimer = null;
 /** Where the native side says the pointer is; the page is not told itself. */
 let pointer = [-1, -1];
+/** `sessions` | `shelf` | `clips` */
+let view = "sessions";
+let shelf = [];
+/** Locked, pointing at the notch does nothing; a click opens it. */
+let locked = false;
+/** Files are over the panel, or on their way to it. */
+let receiving = false;
+let clips = { enabled: true, items: [] };
+/** The clip just copied, which says so for a moment. */
+let copied = null;
+let limits = [];
+/** Pictures of files, by path: asked for once. */
+const pictures = new Map();
 
 /* ----------------------------------------------------------------- content */
 
@@ -137,6 +160,19 @@ function renderWings() {
     .map((kind) => [kind, active.filter((entry) => entry.state === kind).length])
     .filter(([, count]) => count);
   el.what.replaceChildren(...signs.map(([kind, count]) => sign(kind, count)));
+  if (!shelf.length) return;
+  // Files waiting: beside the work if there is some, else on their own.
+  const files = make("span", "sign", icon("shelf"));
+  files.dataset.sign = "files";
+  if (signs.length) {
+    files.append(String(shelf.length));
+    el.what.append(files);
+  } else {
+    el.who.replaceChildren(files);
+    const count = make("span", "sign", String(shelf.length));
+    count.dataset.sign = "files";
+    el.what.replaceChildren(count);
+  }
 }
 
 function renderMoment({ agent, title }) {
@@ -149,7 +185,7 @@ function renderList() {
   const focused = document.activeElement?.dataset?.key;
   const scroll = el.list.scrollTop;
   const rows = sorted();
-  renderTally(rows);
+  if (view === "sessions") renderTally(rows);
   const items = rows.map(row);
   const firstIdle = rows.findIndex((entry) => entry.state === "idle");
   if (firstIdle > 0) items[firstIdle].classList.add("rest");
@@ -160,20 +196,280 @@ function renderList() {
   if (focused) {
     [...el.list.querySelectorAll("button")].find((button) => button.dataset.key === focused)?.focus();
   }
-  markMore();
-  point();
 }
 
 function point() {
   const [x, y] = pointer;
-  const under = x < 0 ? null : document.elementFromPoint(x, y)?.closest(".session");
-  el.list.querySelector(".pointed")?.classList.toggle("pointed", false);
-  under?.classList.add("pointed");
+  const at = x < 0 ? null : document.elementFromPoint(x, y);
+  const under = new Set();
+  for (let node = at; node && node !== el.panel; node = node.parentElement) {
+    if (node.matches("button, .tile")) under.add(node);
+  }
+  el.panel.querySelectorAll(".pointed").forEach((node) => {
+    if (!under.has(node)) node.classList.remove("pointed");
+  });
+  under.forEach((node) => node.classList.add("pointed"));
 }
 
 function markMore() {
-  const { scrollTop, scrollHeight, clientHeight } = el.list;
-  el.list.dataset.more = String(scrollTop + clientHeight < scrollHeight - 4);
+  for (const list of [el.list, el.tiles, el.clips]) {
+    const { scrollTop, scrollHeight, clientHeight } = list;
+    list.dataset.more = String(scrollTop + clientHeight < scrollHeight - 4);
+  }
+}
+
+/* ------------------------------------------------------------------- views */
+
+function choose(next) {
+  view = next;
+  el.panel.querySelectorAll(".view").forEach((node) => {
+    node.hidden = node.dataset.view !== view;
+  });
+  el.tabs.querySelectorAll("button").forEach((button) => {
+    button.setAttribute("aria-current", String(button.dataset.view === view));
+  });
+  if (view === "clips") loadClips();
+  render();
+}
+
+function render() {
+  if (view === "sessions") {
+    renderList();
+    renderLimits();
+  } else if (view === "shelf") renderShelf();
+  else renderClips();
+  markMore();
+  point();
+}
+
+/** Draws the view again and lets the shape follow it. */
+function redraw() {
+  if (el.stage.dataset.showing !== "panel") return;
+  render();
+  reshape();
+}
+
+function renderLock() {
+  el.lock.replaceChildren(icon(locked ? "lock" : "unlock"));
+  el.lock.setAttribute("aria-pressed", String(locked));
+}
+
+function tally(text, kind = "") {
+  el.tally.dataset.sign = kind;
+  el.tally.textContent = text;
+}
+
+/* ------------------------------------------------------------------ limits */
+
+function windowName(minutes) {
+  if (minutes === 10080) return "Week";
+  if (minutes % 1440 === 0) return `${minutes / 1440} days`;
+  return minutes % 60 === 0 ? `${minutes / 60} hours` : `${minutes} min`;
+}
+
+function resets(stamp) {
+  if (!stamp) return "Already reset";
+  const at = new Date(stamp);
+  const soon = at.getTime() - Date.now() < 20 * 3600000;
+  const day = soon ? "" : `${at.toLocaleDateString("en", { weekday: "short" })} `;
+  return `Resets ${day}${at.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
+}
+
+function meter(entry) {
+  const left = Math.round(entry.percentLeft);
+  const bar = make("span", "bar", document.createElement("i"));
+  bar.firstChild.style.width = `${left}%`;
+  const node = make(
+    "div",
+    "meter",
+    make("span", "of", windowName(entry.minutes)),
+    make("span", "left", `${left}% left`),
+    bar,
+    make("span", "resets", resets(entry.resetsAt)),
+  );
+  node.dataset.low = String(left <= 15);
+  return node;
+}
+
+function renderLimits() {
+  el.limits.hidden = limits.length === 0;
+  el.limits.replaceChildren(
+    ...limits.map((entry) => {
+      const ago = since(entry.asOf);
+      const words = make("span", "words", make("span", "what", entry.label));
+      if (entry.signedOut) {
+        words.append(make("span", "where", "Signed out"));
+        const how = make("span", "signin", "Run ", make("code", "", "claude auth login"), " in a terminal to see its limits.");
+        return make("div", "limit", window.SAMLU_ICONS.agent(entry.agent), words, how);
+      }
+      // The numbers are as old as the agent's last answer.
+      words.append(make("span", "where", ago === "now" ? "Just now" : `${ago} ago`));
+      return make("div", "limit", window.SAMLU_ICONS.agent(entry.agent), words, ...entry.windows.map(meter));
+    }),
+  );
+}
+
+async function loadLimits() {
+  if (!window.__TAURI__) return;
+  limits = (await invoke("notch_limits").catch(() => null)) || [];
+  redraw();
+}
+
+/* ------------------------------------------------------------------- shelf */
+
+async function picture(path, holder) {
+  if (!pictures.has(path)) {
+    pictures.set(path, invoke("launcher_picture", { path, large: false }).catch(() => null));
+  }
+  const found = await pictures.get(path);
+  if (!found) return;
+  const image = document.createElement("img");
+  image.src = found.url;
+  image.alt = "";
+  image.draggable = false;
+  holder.replaceChildren(image);
+}
+
+function tile(item) {
+  const face = make("span", "face", icon(item.folder ? "projects" : "file"));
+  if (!item.folder) picture(item.path, face);
+  const remove = make("button", "remove", icon("close"));
+  remove.type = "button";
+  remove.setAttribute("aria-label", `Take ${item.name} off the shelf`);
+  remove.addEventListener("click", () => invoke("notch_shelf_remove", { ids: [item.id] }));
+  // Long names keep their end, where the type is.
+  const cut = Math.max(0, item.name.length - 7);
+  const name = make("span", "name", make("span", "", item.name.slice(0, cut)), make("span", "", item.name.slice(cut)));
+  const node = make("div", "tile", face, name, remove);
+  node.title = item.name;
+  carry(node, () => [item.id], () => openFile(item));
+  return node;
+}
+
+function renderShelf() {
+  const { length } = shelf;
+  tally(length ? `${length} file${length === 1 ? "" : "s"}` : "Shelf");
+  el.tiles.replaceChildren(...shelf.map(tile));
+  el.tiles.hidden = length === 0;
+  el.drop.hidden = length > 0 && !receiving;
+  el.drop.dataset.receiving = String(receiving);
+  el.shelfFoot.hidden = length === 0 || receiving;
+  el.dragAll.hidden = length < 2;
+}
+
+function setShelf(next) {
+  shelf = Array.isArray(next) ? next : [];
+  receiving = false;
+  if (el.stage.dataset.showing === "ears") {
+    renderWings();
+    reshape();
+  }
+  if (view === "shelf") redraw();
+}
+
+function setReceiving(next) {
+  receiving = Boolean(next);
+  if (el.stage.dataset.showing !== "panel") return;
+  if (receiving && view !== "shelf") {
+    choose("shelf");
+    reshape();
+  } else if (view === "shelf") redraw();
+}
+
+/** Lets files be dragged out by `node`. The page only notices the drag; the
+ * system does the rest, so other apps get real files. */
+function carry(node, ids, click) {
+  node.addEventListener("pointerdown", (down) => {
+    if (down.button !== 0 || down.target.closest(".remove")) return;
+    let started = false;
+    const move = (event) => {
+      if (started || Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 4) return;
+      started = true;
+      stop();
+      invoke("notch_shelf_drag", { ids: ids() }).catch(() => {});
+    };
+    const up = () => {
+      stop();
+      click?.();
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  });
+}
+
+async function openFile(item) {
+  try {
+    await invoke("notch_shelf_open", { id: item.id });
+  } catch (error) {
+    showNote(typeof error === "string" ? error : "Couldn't open that file");
+  }
+}
+
+/* --------------------------------------------------------------- clipboard */
+
+function clipRow(clip) {
+  const kind = clip.files ? "file" : /^https?:\/\/\S+$/.test(clip.title) ? "link" : "content";
+  const done = copied === clip.id;
+  const button = make(
+    "button",
+    "copied",
+    icon(kind),
+    make("span", "what", clip.title),
+    make("span", "state", ...(done ? [icon("check"), "Copied"] : [since(clip.at)])),
+  );
+  button.type = "button";
+  button.dataset.done = String(done);
+  button.addEventListener("click", () => copyClip(clip));
+  const row = make("li", "", button);
+  if (clip.files && !done) {
+    const hold = make("button", "hold", icon("shelf"));
+    hold.type = "button";
+    hold.setAttribute("aria-label", `Put ${clip.title} on the shelf`);
+    hold.addEventListener("click", async () => {
+      await invoke("notch_clip_hold", { id: clip.id });
+      choose("shelf");
+      reshape();
+    });
+    row.append(hold);
+  }
+  return row;
+}
+
+function renderClips() {
+  const { enabled, items } = clips;
+  const scroll = el.clips.scrollTop;
+  tally("Clipboard");
+  el.clips.replaceChildren(...items.map(clipRow));
+  el.clips.hidden = items.length === 0;
+  el.noClips.hidden = !enabled || items.length > 0;
+  el.clipsOff.hidden = enabled;
+  el.clips.scrollTop = scroll;
+}
+
+async function loadClips() {
+  if (!window.__TAURI__) return;
+  clips = (await invoke("notch_clips").catch(() => null)) || clips;
+  if (view === "clips") redraw();
+}
+
+async function copyClip(clip) {
+  try {
+    await invoke("notch_clip_copy", { id: clip.id });
+  } catch (error) {
+    showNote(typeof error === "string" ? error : "Couldn't copy that");
+    return;
+  }
+  copied = clip.id;
+  redraw();
+  setTimeout(() => {
+    if (copied !== clip.id) return;
+    copied = null;
+    if (view === "clips") redraw();
+  }, 1400);
 }
 
 /* ------------------------------------------------------------------- shape */
@@ -229,7 +525,7 @@ function stopAll() {
 /** Rows follow the shape down, one just after the other. */
 function arrive() {
   if (reducedMotion.matches) return;
-  [...el.panel.querySelectorAll("li, .nothing")].slice(0, 9).forEach((node, index) => {
+  [...el.panel.querySelectorAll(".view:not([hidden]) :is(li, .nothing, .tile, .drop, .limit)")].slice(0, 9).forEach((node, index) => {
     animations.push(
       node.animate(
         [
@@ -244,38 +540,52 @@ function arrive() {
 
 /* ------------------------------------------------------------------ native */
 
-function show(view) {
+/** The view worth opening on: the shelf for files coming in, or when only it
+ * has something. */
+function first() {
+  if (receiving) return "shelf";
+  const active = sessions.some((session) => standing(session) !== "idle");
+  return shelf.length && !active ? "shelf" : "sessions";
+}
+
+function show(shown) {
   const { stage } = el;
   const before = stage.dataset.showing;
   const wasAttached = stage.dataset.attached;
-  place = { width: view.notchWidth, height: view.notchHeight };
+  place = { width: shown.notchWidth, height: shown.notchHeight };
   stage.style.setProperty("--notch", `${place.width}px`);
   stage.style.setProperty("--neck", `${place.height}px`);
   stage.style.setProperty("--strip", `${place.height || PLAIN_STRIP}px`);
-  stage.dataset.attached = String(view.attached);
-  if (Array.isArray(view.sessions)) sessions = view.sessions;
-  finished = new Set(view.finished || []);
+  stage.dataset.attached = String(shown.attached);
+  if (Array.isArray(shown.sessions)) sessions = shown.sessions;
+  if (Array.isArray(shown.shelf)) shelf = shown.shelf;
+  locked = Boolean(shown.locked);
+  renderLock();
+  finished = new Set(shown.finished || []);
   // From nothing it grows out of the housing, whose size it takes first.
-  if (before === "none" && view.attached) reshape(true);
+  if (before === "none" && shown.attached) reshape(true);
   // A second piece of news right after the first plays its own animation.
-  if (before === "moment" && view.showing === "moment") {
+  if (before === "moment" && shown.showing === "moment") {
     stage.dataset.showing = "ears";
     stage.offsetWidth;
   }
-  stage.dataset.showing = view.showing;
+  stage.dataset.showing = shown.showing;
 
-  if (view.showing === "moment" && view.moment) renderMoment(view.moment);
+  if (shown.showing === "moment" && shown.moment) renderMoment(shown.moment);
   else renderWings();
-  if (view.showing === "panel") {
+  if (shown.showing === "panel") {
     const opening = before !== "panel";
     if (opening) {
       stopAll();
-      el.list.scrollTop = 0;
-    }
-    renderList();
-    if (opening) arrive();
+      copied = null;
+      receiving = Boolean(shown.receiving);
+      choose(first());
+      for (const list of [el.list, el.tiles, el.clips]) list.scrollTop = 0;
+      loadLimits();
+      arrive();
+    } else render();
   }
-  reshape(!view.attached && (before === "none" || wasAttached === "true"));
+  reshape(!shown.attached && (before === "none" || wasAttached === "true"));
 }
 
 function hide() {
@@ -289,7 +599,7 @@ function setSessions(next) {
   if (!Array.isArray(next)) return;
   sessions = next;
   const { showing } = el.stage.dataset;
-  if (showing === "panel") renderList();
+  if (showing === "panel") render();
   else if (showing === "ears") renderWings();
   if (showing === "panel" || showing === "ears") reshape();
 }
@@ -313,24 +623,51 @@ async function open(session) {
   }
 }
 
-el.list.addEventListener(
-  "scroll",
-  () => {
-    markMore();
-    point();
-  },
-  { passive: true },
-);
+for (const list of [el.list, el.tiles, el.clips]) {
+  list.addEventListener(
+    "scroll",
+    () => {
+      markMore();
+      point();
+    },
+    { passive: true },
+  );
+}
+el.tabs.addEventListener("click", (event) => {
+  const next = event.target.closest("button")?.dataset.view;
+  if (!next || next === view) return;
+  choose(next);
+  reshape();
+});
+el.lock.addEventListener("click", () => {
+  locked = !locked;
+  renderLock();
+  invoke("notch_lock", { locked }).catch(() => {});
+  showNote(locked ? "Locked. Click the notch to open it." : "Unlocked. It opens when you point at it.");
+});
+carry(el.dragAll, () => shelf.map((item) => item.id));
+byId("clear-shelf").addEventListener("click", () => invoke("notch_shelf_remove", { ids: shelf.map((item) => item.id) }));
+byId("clips-on").addEventListener("click", async () => {
+  await invoke("notch_clips_enable");
+  loadClips();
+});
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
 // "3 min" goes on counting while the panel is being read.
 setInterval(() => {
-  if (el.stage.dataset.showing === "panel") renderList();
+  if (el.stage.dataset.showing === "panel" && !receiving) render();
 }, 30000);
 
 async function start() {
   await listen("notch://show", ({ payload }) => show(payload));
   await listen("notch://hide", hide);
+  await listen("notch://shelf", ({ payload }) => setShelf(payload));
+  await listen("notch://receiving", ({ payload }) => setReceiving(payload));
+  await listen("notch://limits", ({ payload }) => {
+    limits = payload;
+    redraw();
+  });
+  await listen("notch://note", ({ payload }) => showNote(payload));
   await listen("notch://pointer", ({ payload }) => {
     pointer = payload;
     point();
@@ -339,7 +676,7 @@ async function start() {
   await invoke("notch_ready");
 }
 
-/** `notch.html?demo=panel|ears|moment|empty[&floating][&quiet]` draws the page
+/** `notch.html?demo=panel|ears|moment|empty|shelf|receiving|clips|off|files[&floating][&quiet]` draws the page
  * in a browser; `demo=tour` goes through all of it. */
 function demo(kind, query) {
   const at = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
@@ -356,7 +693,41 @@ function demo(kind, query) {
     session("claude-code", "Claude Code", "Tidy the docs", "handbook", "idle", 3000),
   ];
   const floating = query.has("floating");
-  const view = (showing, chosen, done = []) =>
+  const files = ["Contract signed.pdf", "IMG_0917.JPG", "Invoice 2026-12 final version.xlsx", "brand assets", "talk.mov"].map(
+    (name, index) => ({ id: String(index), name, path: name, folder: !name.includes(".") }),
+  );
+  limits = [
+    {
+      agent: "claude-code",
+      label: "Claude",
+      asOf: at(0),
+      signedOut: query.has("signedout"),
+      windows: [
+        { minutes: 300, percentLeft: 80, resetsAt: at(-106) },
+        { minutes: 10080, percentLeft: 70, resetsAt: at(-7000) },
+      ],
+    },
+    {
+      agent: "codex",
+      label: "Codex",
+      asOf: at(12),
+      windows: [
+        { minutes: 300, percentLeft: 81, resetsAt: at(-140) },
+        { minutes: 10080, percentLeft: 12, resetsAt: at(-3000) },
+      ],
+    },
+  ];
+  const clip = (id, title, count, minutes) => ({ id, title, files: count, at: at(minutes) });
+  clips = {
+    enabled: kind !== "off",
+    items: kind === "off" ? [] : [
+      clip("a", "https://samlu.samreshan.com.np", 0, 0),
+      clip("b", "Contract signed.pdf, IMG_0917.JPG", 2, 6),
+      clip("c", "Let's meet on Friday at four, and bring the two printed copies if you can", 0, 44),
+      clip("d", "pnpm install --frozen-lockfile", 0, 180),
+    ],
+  };
+  const view = (showing, chosen, done = [], more = {}) =>
     show({
       showing,
       notchWidth: 209,
@@ -365,6 +736,8 @@ function demo(kind, query) {
       sessions: chosen,
       finished: done.map(keyOf),
       moment: { agent: "codex", title: list[3].name.split(" for ")[0] },
+      locked: query.has("locked"),
+      ...more,
     });
   const quiet = list.slice(1, 3);
   const steps = {
@@ -372,6 +745,15 @@ function demo(kind, query) {
     moment: () => view("moment", quiet),
     panel: () => view("panel", list, [list[3]]),
     empty: () => view("panel", []),
+    files: () => view("ears", query.has("quiet") ? quiet : [], [], { shelf: files }),
+    shelf: () => view("panel", [], [], { shelf: files }),
+    receiving: () => view("panel", [], [], { shelf: query.has("quiet") ? files : [], receiving: true }),
+    clips: () => {
+      view("panel", list);
+      choose("clips");
+      reshape();
+    },
+    off: () => steps.clips(),
   };
   if (steps[kind]) return steps[kind]();
   const tour = [() => view("ears", quiet), steps.moment, () => view("ears", list.slice(1, 4), [list[3]]), steps.panel, hide];

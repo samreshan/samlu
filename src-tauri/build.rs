@@ -64,6 +64,7 @@ fn build_macos_native() {
     println!("cargo:rerun-if-changed=native/color_sampler.m");
     println!("cargo:rerun-if-changed=native/modifier_keys.m");
     println!("cargo:rerun-if-changed=native/notch.m");
+    println!("cargo:rerun-if-changed=native/pasteboard.m");
     println!("cargo:rerun-if-changed=native/permissions.m");
     println!("cargo:rerun-if-changed=native/picture.m");
     println!("cargo:rerun-if-changed=native/signing.m");
@@ -71,6 +72,7 @@ fn build_macos_native() {
         .file("native/color_sampler.m")
         .file("native/modifier_keys.m")
         .file("native/notch.m")
+        .file("native/pasteboard.m")
         .file("native/permissions.m")
         .file("native/picture.m")
         .file("native/signing.m")

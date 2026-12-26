@@ -17,6 +17,7 @@ mod project_actions;
 mod server;
 mod settings;
 mod setup;
+mod shelf;
 mod state;
 mod tray;
 mod updater;
@@ -310,6 +311,7 @@ pub fn run() {
             if let Err(error) = notify::island_init(app.handle()) {
                 log::error!("failed to create Samlu Island: {error}");
             }
+            app.manage(Arc::new(shelf::Shelf::load(&app_data_dir)));
             if let Err(error) = notch::init(app.handle()) {
                 log::error!("failed to create the notch surface: {error}");
             }
@@ -380,6 +382,15 @@ pub fn run() {
             notch::notch_ready,
             notch::notch_body,
             notch::notch_open_session,
+            notch::notch_lock,
+            notch::notch_shelf_drag,
+            notch::notch_shelf_remove,
+            notch::notch_shelf_open,
+            notch::notch_limits,
+            notch::notch_clips,
+            notch::notch_clips_enable,
+            notch::notch_clip_copy,
+            notch::notch_clip_hold,
             notify::agent_island_dismiss,
             notify::agent_island_ready,
             notify::agent_island_open_activity,

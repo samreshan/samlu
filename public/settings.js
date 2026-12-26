@@ -2916,6 +2916,10 @@ async function boot() {
     if (currentPane === "general" && updateState?.status !== "checking") loadUpdateState();
   });
   await listen("updater://state", (event) => renderUpdate(event.payload));
+  await listen("settings://preferences", () => {
+    loadPrefs();
+    loadAgentAlerts();
+  });
   await listen("agents://sessions", () => {
     if (currentPane === "agents") loadSessions();
   });
